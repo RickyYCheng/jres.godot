@@ -3,7 +3,7 @@ class_name JResFormatLoader
 extends ResourceFormatLoader
 
 # Godot registers named format scripts before autoloads, including for preload().
-const Codec := preload("../a2j/a2j.gd")
+const Codec := preload("../a2j/codec.gd")
 const Document := preload("../a2j/document.gd")
 const Profile := preload("../profile.gd")
 const Report := preload("../report.gd")
@@ -19,7 +19,20 @@ func _handles_type(type: StringName) -> bool:
 	if type == &"" or type == &"Resource":
 		return true
 	var types: Variant = ProjectSettings.get_setting(Settings.TYPES, {})
-	return types is Dictionary and types.has(type)
+	if not types is Dictionary or types.is_empty():
+		return false
+	if types.has(type):
+		return true
+	# A picker can request a base type, e.g. Shape2D for a CircleShape2D.
+	# Recognition is a hint. The decoder still checks the exact concrete type.
+	var parents := Settings.script_parents()
+	for id: Variant in types:
+		if typeof(id) not in [TYPE_STRING, TYPE_STRING_NAME]:
+			continue
+		var base := Settings.base_type(id, parents, type)
+		if base == type or (ClassDB.class_exists(base) and ClassDB.is_parent_class(base, type)):
+			return true
+	return false
 
 
 func _recognize_path(path: String, type: StringName) -> bool:
@@ -30,19 +43,24 @@ func _get_resource_type(path: String) -> String:
 	if not Storage.project_path(path):
 		return ""
 	var id := _type_id(_metadata(path))
-	return id if Profile._BUILTINS.has(id) else "Resource"
+	if id.is_empty():
+		return "Resource"
+	if Profile._native_type(id):
+		return id
+	var base := Settings.base_type(id, Settings.script_parents())
+	return String(base) if Profile.Field.data_class(base) else "Resource"
 
 
 func _get_resource_script_class(path: String) -> String:
 	var id := _type_id(_metadata(path))
-	return "" if Profile._BUILTINS.has(id) else id
+	return "" if Profile._native_type(id) else id
 
 
 func _load(path: String, original_path: String, _use_sub_threads: bool, cache_mode: int) -> Variant:
 	if not Storage.project_path(path) or (not original_path.is_empty() and not Storage.project_path(original_path)):
 		return ERR_UNAUTHORIZED
 	var report := Report.new()
-	var profile := Settings.profile(true)
+	var profile := Settings.profile()
 	var text := Storage.read(path, profile.max_bytes, report)
 	if report.error != OK:
 		return report.error
@@ -80,9 +98,7 @@ func _get_dependencies(path: String, add_types: bool) -> PackedStringArray:
 	if _type_id(data).is_empty():
 		return PackedStringArray()
 	var deps := {}
-	var links: Variant = ProjectSettings.get_setting(Settings.REFERENCES, {})
-	if links is Dictionary:
-		_collect(data, Settings.class_paths(), links, deps)
+	_collect(data, Settings.class_paths(), deps)
 	var result := PackedStringArray()
 	for file: String in deps:
 		var type: String = deps[file] if add_types else ""
@@ -97,21 +113,23 @@ func _get_dependencies(path: String, add_types: bool) -> PackedStringArray:
 	return result
 
 
-static func _collect(data: Variant, paths: Dictionary, links: Dictionary, deps: Dictionary) -> void:
+static func _collect(data: Variant, paths: Dictionary, deps: Dictionary) -> void:
 	if data is Array:
 		for item: Variant in data:
-			_collect(item, paths, links, deps)
+			_collect(item, paths, deps)
 	elif data is Dictionary:
 		var id := _type_id(data)
 		if paths.has(id):
 			deps[paths[id]] = "Script"
 		var ref: Variant = data.get("$ref")
-		if ref is String and links.get(ref) is String:
-			var file := Settings.resource_path(links[ref])
+		if ref is String and data.size() == 1:
+			var file := Storage.reference_path(ref)
 			if not file.is_empty():
 				deps[file] = "Resource"
-			elif links[ref].begins_with("uid://") and ResourceUID.text_to_id(links[ref]) != ResourceUID.INVALID_ID:
+			else:
 				# During the first scan the target may not be indexed yet.
-				deps[links[ref]] = "Resource"
+				var uid := Storage.reference_uid(ref)
+				if uid != ResourceUID.INVALID_ID and not ResourceUID.has_id(uid):
+					deps[ref] = "Resource"
 		for item: Variant in data.values():
-			_collect(item, paths, links, deps)
+			_collect(item, paths, deps)

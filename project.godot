@@ -16,12 +16,6 @@ types={
 "JResCombo": PackedStringArray("title", "embedded", "repeat_hit", "shared_hit", "steps", "variants", "enabled"),
 "JResHit": PackedStringArray("power", "offset")
 }
-external_types={
-"JResHit": PackedStringArray("power", "offset")
-}
-references={
-"effects.spark": "uid://cyy2igosjlnnt"
-}
 
 [rendering]
 

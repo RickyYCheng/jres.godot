@@ -16,7 +16,12 @@ func _ready() -> void:
 	_check(FIRST.steps.get_typed_script() == JResHit, "typed elements")
 	_check("jres" in ResourceSaver.get_recognized_extensions(loaded), "runtime format saver")
 	var expected := "res://examples/moved.jres" if "--moved" in OS.get_cmdline_user_args() else "res://examples/shared.jres"
-	_check(SHARED.resource_path == expected, "registered ID follows UID")
+	_check(SHARED.resource_path == expected, "Godot UID follows the file without a registry")
+	_check(not ProjectSettings.has_setting("jres/references"), "no cross-file registry")
+	_check(not ProjectSettings.has_setting("jres/external_types"), "one type list")
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if entry.path.begins_with("res://addons/jres/"):
+			_check(String(entry["class"]) in ["JRes", "JResFormatLoader", "JResFormatSaver"], "private handlers")
 	_check(ResourceLoader.get_resource_uid(SHARED.resource_path) != ResourceUID.INVALID_ID, "resource UID")
 	var from_text := JRes.parse(JRes.stringify(SHARED), JResHit) as JResHit
 	_check(from_text != null and from_text.power == SHARED.power, "direct conversion")

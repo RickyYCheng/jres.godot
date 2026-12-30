@@ -2,7 +2,7 @@
 	"$version": 1,
 	"$schema": 1,
 	"$type": "JResCombo",
-	"title": "流星",
+	"title": "Meteor",
 	"embedded": {
 		"$type": "JResHit",
 		"power": 45,
@@ -13,7 +13,7 @@
 	},
 	"repeat_hit": null,
 	"shared_hit": {
-		"$ref": "effects.spark"
+		"$ref": "uid://cyy2igosjlnnt"
 	},
 	"steps": [],
 	"variants": {},

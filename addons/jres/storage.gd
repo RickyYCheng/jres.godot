@@ -10,6 +10,25 @@ static func project_path(path: String) -> bool:
 			and not path.trim_prefix("res://").contains(":") and not path.contains("/../"))
 
 
+static func reference_uid(ref: String) -> int:
+	if not ref.begins_with("uid://"):
+		return ResourceUID.INVALID_ID
+	var uid := ResourceUID.text_to_id(ref)
+	if uid == ResourceUID.INVALID_ID or ResourceUID.id_to_text(uid) != ref:
+		return ResourceUID.INVALID_ID
+	return uid
+
+
+## Only the native project format can resolve a file reference.
+static func reference_path(ref: String) -> String:
+	if ref.begins_with("uid://"):
+		var uid := reference_uid(ref)
+		if uid == ResourceUID.INVALID_ID or not ResourceUID.has_id(uid):
+			return ""
+		ref = ResourceUID.get_id_path(uid)
+	return ref if project_path(ref) else ""
+
+
 static func read(path: String, limit: int, report: Report) -> String:
 	if path.get_extension().to_lower() != "jres":
 		report.fail("$", "Expected a .jres file.", ERR_INVALID_PARAMETER)

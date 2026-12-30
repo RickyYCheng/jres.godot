@@ -9,6 +9,15 @@ var element: RefCounted
 var validator: Callable
 
 
+static func data_class(type: StringName) -> bool:
+	if not ClassDB.class_exists(type) or not ClassDB.is_parent_class(type, &"Resource"):
+		return false
+	for base: StringName in [&"Script", &"GDExtension", &"PackedScene", &"Shader", &"ShaderInclude"]:
+		if ClassDB.is_parent_class(type, base):
+			return false
+	return true
+
+
 func _init(type: int, class_id: StringName = &"", hint: int = PROPERTY_HINT_NONE, text: String = "") -> void:
 	kind = type
 	target = class_id
@@ -40,7 +49,7 @@ func supported() -> bool:
 	if kind in [TYPE_RID, TYPE_CALLABLE, TYPE_SIGNAL]:
 		return false
 	if kind == TYPE_OBJECT:
-		return target != &"" and not ClassDB.is_parent_class(target, &"Script")
+		return target != &"" and (not ClassDB.class_exists(target) or data_class(target))
 	if kind == TYPE_ARRAY:
 		return element.supported()
 	if kind == TYPE_DICTIONARY:

@@ -2,10 +2,10 @@
 class_name JRes
 extends RefCounted
 
-## Direct JSON and FileAccess API. Omitting the profile uses only jres/external_types.
+## Direct JSON and FileAccess API. Use the project's types unless a profile is supplied.
 const Profile := preload("profile.gd")
 const Report := preload("report.gd")
-const _Codec := preload("a2j/a2j.gd")
+const _Codec := preload("a2j/codec.gd")
 const _Settings := preload("settings.gd")
 const _Storage := preload("storage.gd")
 
@@ -62,7 +62,7 @@ static func load(path: String, expected: Variant, profile: Profile = null, repor
 
 
 static func _rules(profile: Profile) -> Profile:
-	return profile if profile != null else _Settings.profile(false)
+	return profile if profile != null else _Settings.profile()
 
 
 static func _begin(report: Report) -> Report:

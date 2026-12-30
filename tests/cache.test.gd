@@ -1,17 +1,12 @@
 extends VestTest
 
 const F := preload("fixtures/factory.gd")
-const LINKS := "jres/references"
 
 
 func test_native_reload_restores_inline_data_and_updates_shared_instance() -> void:
 	var prefix := "res://.godot/reload-%d" % Time.get_ticks_usec()
 	var parent_path := prefix + "-combo.jres"
 	var child_path := prefix + "-hit.jres"
-	var original: Dictionary = ProjectSettings.get_setting(LINKS)
-	var config := original.duplicate()
-	config["test.shared"] = child_path
-	ProjectSettings.set_setting(LINKS, config)
 	expect_equal(ResourceSaver.save(F.hit(12), child_path), OK)
 	var child := ResourceLoader.load(child_path) as JResHit
 	expect_not_null(child)
@@ -35,17 +30,12 @@ func test_native_reload_restores_inline_data_and_updates_shared_instance() -> vo
 			expect_equal(child.power, 20)
 			expect_equal(first.title, "Replacement")
 			expect_true(is_same(first.embedded, first.steps[0]))
-	ProjectSettings.set_setting(LINKS, original)
 	expect_equal(DirAccess.remove_absolute(parent_path), OK)
 	expect_equal(DirAccess.remove_absolute(child_path), OK)
 
 
 func test_repeated_paths_do_not_inline_resource_data() -> void:
 	var path := "res://.godot/repeat-%d.jres" % Time.get_ticks_usec()
-	var original: Dictionary = ProjectSettings.get_setting(LINKS)
-	var config := original.duplicate()
-	config["repeat.test"] = path
-	ProjectSettings.set_setting(LINKS, config)
 	expect_equal(ResourceSaver.save(F.hit(), path), OK)
 	var child := ResourceLoader.load(path) as JResHit
 	expect_not_null(child)
@@ -61,6 +51,11 @@ func test_repeated_paths_do_not_inline_resource_data() -> void:
 		combo.variants[&"shared"] = child
 		var folder := path.get_basename() + "-parent.jres"
 		expect_equal(ResourceSaver.save(combo, folder), OK)
+		var saved := JSON.parse_string(FileAccess.get_file_as_string(folder)) as Dictionary
+		expect_equal(saved.shared_hit, {"$ref": ResourceUID.path_to_uid(path)})
+		expect_equal(saved.steps.back(), saved.shared_hit)
+		expect_equal(saved.variants.shared, saved.shared_hit)
+		expect_false(ProjectSettings.has_setting("jres/references"))
 		var nested := ResourceLoader.load(folder, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as JResCombo
 		expect_not_null(nested)
 		if nested:
@@ -68,11 +63,10 @@ func test_repeated_paths_do_not_inline_resource_data() -> void:
 			expect_true(is_same(nested.shared_hit, nested.steps.back()))
 			expect_false(is_same(nested.shared_hit, child))
 		expect_equal(DirAccess.remove_absolute(folder), OK)
-	ProjectSettings.set_setting(LINKS, original)
 	expect_equal(DirAccess.remove_absolute(path), OK)
 
 
-func test_missing_reference_binding_cannot_fall_back_to_inline_data() -> void:
+func test_direct_api_saves_allowed_fields_without_file_access_by_reference() -> void:
 	var profile := F.rules()
 	var report := JRes.Report.new()
 	var path := "res://.godot/orphan-%d.jres" % Time.get_ticks_usec()
@@ -80,8 +74,16 @@ func test_missing_reference_binding_cannot_fall_back_to_inline_data() -> void:
 	var child := ResourceLoader.load(path) as JResHit
 	expect_not_null(child)
 	if child:
-		expect_empty(JRes.stringify(F.combo(child), profile, report))
-		expect_equal(report.path, "$.shared_hit")
+		var snapshot := JRes.stringify(F.combo(child), profile, report)
+		expect_not_empty(snapshot)
+		expect_false(snapshot.contains("res://"))
+		expect_false(snapshot.contains("uid://"))
+		var copy := JRes.parse(snapshot, JResCombo, profile, report) as JResCombo
+		expect_not_null(copy)
+		if copy:
+			expect_equal(copy.shared_hit.power, child.power)
+			expect_false(is_same(copy.shared_hit, child))
+			expect_true(copy.shared_hit.resource_path.is_empty())
 		expect_true(profile.allow_reference("known", child))
 		var encoded := JRes.stringify(F.combo(child), profile, report)
 		expect_not_empty(encoded)

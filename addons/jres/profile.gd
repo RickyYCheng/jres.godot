@@ -3,16 +3,7 @@ extends RefCounted
 
 const Field := preload("a2j/field.gd")
 
-## A profile is built by the application, never by the input document.
-## Only these native classes have an audited data-only representation.
-const _BUILTINS := {
-	&"Gradient": ["colors", "offsets", "interpolation_mode", "interpolation_color_space"],
-	&"CircleShape2D": ["radius"],
-	&"RectangleShape2D": ["size"],
-	&"BoxShape3D": ["size"],
-	&"SphereShape3D": ["radius"],
-}
-
+# A profile is built by the application, never by the input document.
 const MAX_DEPTH := 64
 const MAX_BYTES := 16777216
 const MAX_ITEMS := 500000
@@ -24,7 +15,6 @@ var version: int = 1
 
 var _types: Dictionary[StringName, Definition] = {}
 var _objects: Dictionary[StringName, Resource] = {}
-var _links: Dictionary[StringName, String] = {}
 var _migrations: Dictionary[int, Callable] = {}
 var _valid := true
 
@@ -76,29 +66,55 @@ func _reject() -> bool:
 
 
 func allow_type(source: Script, fields: Array, id: StringName = &"") -> bool:
-	if source == null or not source is GDScript or source.is_abstract():
+	if not _script_type(source):
 		return _reject()
-	var base := source.get_instance_base_type()
-	if not ClassDB.is_parent_class(base, &"Resource") or ClassDB.is_parent_class(base, &"Script"):
-		return _reject()
-	if id == &"":
-		id = source.get_global_name()
+	return _register(source.get_global_name() if id == &"" else id, source, source.get_instance_base_type(), fields)
+
+
+static func _script_type(source: Script) -> bool:
+	if not source is GDScript or source.is_abstract() or not Field.data_class(source.get_instance_base_type()):
+		return false
 	for item in source.get_script_method_list():
 		if item.name == &"_init" and item.args.size() > item.default_args.size():
-			return _reject()
-	return _register(id, source, base, fields, source.get_script_property_list())
+			return false
+	return true
+
+
+static func _native_type(type: StringName) -> bool:
+	return (type != &"" and type != &"Resource" and Field.data_class(type)
+			and ClassDB.class_get_api_type(type) == ClassDB.API_CORE
+			and ClassDB.is_class_enabled(type) and ClassDB.can_instantiate(type))
+
+
+static func _properties(base: StringName, source: Script = null) -> Dictionary[String, Field]:
+	var properties: Array[Dictionary] = []
+	if _native_type(base):
+		properties = ClassDB.class_get_property_list(base)
+	if source != null:
+		for prop: Dictionary in source.get_script_property_list():
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				properties.append(prop)
+	var result: Dictionary[String, Field] = {}
+	for prop in properties:
+		if not (prop.usage & PROPERTY_USAGE_STORAGE) or prop.usage & (PROPERTY_USAGE_INTERNAL | PROPERTY_USAGE_READ_ONLY):
+			continue
+		if prop.name in [&"script", &"resource_local_to_scene", &"resource_name", &"resource_path", &"resource_scene_unique_id", &"resource_priority"]:
+			continue
+		if not String(prop.name).is_valid_identifier() or String(prop.name).begins_with("_"):
+			continue
+		var field := Field.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
+		if field.supported():
+			result[prop.name] = field
+	return result
 
 
 func allow_builtin(type: StringName, fields: Array) -> bool:
-	if not _BUILTINS.has(type):
+	if not _native_type(type):
 		return _reject()
-	for field in fields:
-		if field not in _BUILTINS[type]:
-			return _reject()
-	return _register(type, null, type, fields, ClassDB.class_get_property_list(type))
+	return _register(type, null, type, fields)
 
 
-func _register(id: StringName, source: Script, base: StringName, fields: Array, properties: Array) -> bool:
+func _register(id: StringName, source: Script, base: StringName, fields: Array) -> bool:
 	if not valid_id(id) or _types.has(id) or fields.is_empty():
 		return _reject()
 	if source != null and _find_script(source) != null:
@@ -109,21 +125,14 @@ func _register(id: StringName, source: Script, base: StringName, fields: Array, 
 	definition.base = base
 	var selected := {}
 	for name in fields:
-		if typeof(name) not in [TYPE_STRING, TYPE_STRING_NAME] or not String(name).is_valid_identifier():
-			return _reject()
-		if name == "script" or selected.has(name):
+		if typeof(name) not in [TYPE_STRING, TYPE_STRING_NAME] or selected.has(name):
 			return _reject()
 		selected[name] = true
 	# Match Godot's property order. Neither JSON order nor checkbox order drives setters.
-	for prop: Dictionary in properties:
-		if not selected.has(prop.name) or not (prop.usage & PROPERTY_USAGE_STORAGE):
-			continue
-		if source != null and not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
-			continue
-		var field := Field.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
-		if not field.supported() or (prop.usage & PROPERTY_USAGE_READ_ONLY):
-			return _reject()
-		definition.fields[prop.name] = field
+	var available := _properties(base, source)
+	for name in available:
+		if selected.has(name):
+			definition.fields[name] = available[name]
 	if definition.fields.size() != selected.size():
 		return _reject()
 	_types[id] = definition
@@ -156,7 +165,7 @@ func migrate_from(previous: int, migrate: Callable) -> bool:
 
 ## An external profile may reference only existing objects supplied by trusted code.
 func allow_reference(id: StringName, value: Resource) -> bool:
-	if not valid_id(id) or _objects.has(id) or _links.has(id) or value == null:
+	if not valid_id(id) or _objects.has(id) or value == null:
 		return _reject()
 	if _objects.values().has(value) or _definition(value) == null:
 		return _reject()

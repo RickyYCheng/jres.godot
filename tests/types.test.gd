@@ -39,3 +39,25 @@ func test_out_of_range_integer_representations_fail_cleanly() -> void:
 		data.counts = {number: 1}
 		expect_null(JRes.to_native(data, JResTestValues, profile, report))
 		expect_equal(report.path, "$.counts")
+
+
+func test_packed_vectors_must_be_finite_in_both_directions() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(JResTestValues, ["vectors"]))
+	expect_true(profile.allow_type(Values, ["points", "quads"], &"values"))
+	var report := JRes.Report.new()
+	for pair: Array in [
+		[JResTestValues, "vectors", PackedVector2Array([Vector2(INF, 0)])],
+		[Values, "points", PackedVector3Array([Vector3(0, -INF, 0)])],
+		[Values, "quads", PackedVector4Array([Vector4(0, 0, NAN, 0)])],
+	]:
+		var script: GDScript = pair[0]
+		var original: Resource = script.new()
+		var key: String = pair[1]
+		var data := JRes.from_native(original, profile)
+		data[key] = pair[2].to_byte_array().hex_encode()
+		expect_null(JRes.to_native(data, script, profile, report))
+		expect_equal(report.path, "$.%s[0]" % key)
+		original.set(key, pair[2])
+		expect_empty(JRes.stringify(original, profile, report))
+		expect_equal(report.path, "$.%s[0]" % key)

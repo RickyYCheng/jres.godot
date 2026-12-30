@@ -1,53 +1,182 @@
 @tool
-extends RefCounted
+extends "graph.gd"
 
-const Decoder := preload("decoder.gd")
-const Document := preload("document.gd")
-const Encoder := preload("encoder.gd")
-const Profile := preload("../profile.gd")
-const Report := preload("../report.gd")
+# Private adaptation of Any-JSON 2.0.1 (858ec3f). Each operation owns its state.
+const Numbers := preload("numbers.gd")
+const TypeHandler := preload("type_handlers/a2j_type_handler.gd")
+const ArrayTypeHandler := preload("type_handlers/array.gd")
+const DictionaryTypeHandler := preload("type_handlers/dictionary.gd")
+const VectorTypeHandler := preload("type_handlers/vector.gd")
+const PackedArrayTypeHandler := preload("type_handlers/packed_array.gd")
+const MiscTypeHandler := preload("type_handlers/misc.gd")
+const ObjectTypeHandler := preload("type_handlers/object.gd")
+const ReferenceTypeHandler := preload("type_handlers/reference.gd")
+
+## Primitive types that do not require handlers.
+const primitive_types: Array[Variant.Type] = [
+	TYPE_NIL,
+	TYPE_BOOL,
+	TYPE_INT,
+	TYPE_FLOAT,
+	TYPE_STRING,
+]
+
+var _vector_type_handler := VectorTypeHandler.new()
+var _packed_array_type_handler := PackedArrayTypeHandler.new()
+var _misc_type_handler := MiscTypeHandler.new()
+var _object_type_handler := ObjectTypeHandler.new()
+var _array_type_handler := ArrayTypeHandler.new()
+var _dictionary_type_handler := DictionaryTypeHandler.new()
+## TypeHandlers that can be used.
+var type_handlers: Dictionary[String, TypeHandler] = {
+	'A2JRef': ReferenceTypeHandler.new(),
+	'Obj': _object_type_handler, 'Object': _object_type_handler,
+	'Array': _array_type_handler,
+	'Dictionary': _dictionary_type_handler,
+	'Vector': _vector_type_handler, 'VectorI': _vector_type_handler, 'Vector2': _vector_type_handler, 'Vector2i': _vector_type_handler,
+	'Vector3': _vector_type_handler, 'Vector3i': _vector_type_handler,
+	'Vector4': _vector_type_handler, 'Vector4i': _vector_type_handler,
+	'PackedByteArray': _packed_array_type_handler,
+	'PackedInt32Array': _packed_array_type_handler, 'PackedInt64Array': _packed_array_type_handler,
+	'PackedFloat32Array': _packed_array_type_handler, 'PackedFloat64Array': _packed_array_type_handler,
+	'PackedVector2Array': _packed_array_type_handler, 'PackedVector3Array': _packed_array_type_handler, 'PackedVector4Array': _packed_array_type_handler,
+	'PackedColorArray': _packed_array_type_handler,
+	'PackedStringArray': _packed_array_type_handler,
+	'StringName': _misc_type_handler,
+	'NodePath': _misc_type_handler,
+	'Color': _misc_type_handler,
+	'Plane': _misc_type_handler,
+	'Quaternion': _misc_type_handler,
+	'Rect2': _misc_type_handler, 'Rect2i': _misc_type_handler,
+	'AABB': _misc_type_handler,
+	'Basis': _misc_type_handler,
+	'Transform2D': _misc_type_handler, 'Transform3D': _misc_type_handler,
+	'Projection': _misc_type_handler,
+}
+
+var _process_next_pass_functions: Array[Callable] = []
 
 
-static func encode(resource: Resource, profile: Profile, report: Report) -> Dictionary:
-	var data := Encoder.new().encode(resource, profile, report)
-	if report.error != OK:
+func _init(document: Document, mode: int = ResourceLoader.CACHE_MODE_REUSE) -> void:
+	super(document, mode)
+	for handler in type_handlers.values():
+		handler.report = _report
+		_process_data.merge(handler.init_data.duplicate(true))
+
+
+func to_json(value: Resource, file: String) -> Dictionary:
+	if value == null or not _profile.is_valid():
+		_report.fail("$", "Invalid resource or allowlist.")
 		return {}
-	# Apply the same structural, reference and application rules in both directions.
-	var doc := Document.new(profile, report)
-	if not doc.plain(data) or not Decoder.new(doc).check(data, profile._definition(resource)):
+	_project = not file.is_empty()
+	var result: Variant = _to_json(value, null, "$", 0)
+	if _report.error != OK or not result is Dictionary:
 		return {}
+	var data := {"$version": Document.FORMAT, "$schema": _profile.version}
+	data.merge(result)
 	return data
 
 
-static func stringify(resource: Resource, profile: Profile, report: Report) -> String:
-	var data := encode(resource, profile, report)
-	if report.error != OK:
-		return ""
-	var text := JSON.stringify(data, "\t", false, true) + "\n"
-	if text.to_utf8_buffer().size() > profile.max_bytes:
-		report.fail("$", "Output size limit exceeded.")
-		return ""
-	return text
+func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant:
+	if not _document.tick(depth, path):
+		return null
+	var kind := typeof(value)
+	var expected := field.kind if field != null else TYPE_OBJECT
+	if expected == TYPE_NIL:
+		if kind == TYPE_INT:
+			return {"$i64": str(value)}
+		if kind not in primitive_types and kind not in [TYPE_ARRAY, TYPE_DICTIONARY]:
+			_report.fail(path, "Unsupported untyped value.")
+			return null
+	elif kind != expected and not (expected == TYPE_OBJECT and value == null):
+		_report.fail(path, "Value does not match the declared type.")
+		return null
+	if kind in primitive_types:
+		return Numbers.write_int(value) if kind == TYPE_INT else value
+	var type := type_string(kind)
+	var handler: TypeHandler = type_handlers.get(type)
+	if handler == null:
+		_report.fail(path, "Unsupported field type.")
+		return null
+	if kind >= TYPE_PACKED_BYTE_ARRAY and value.size() > _document.items_left:
+		_report.fail(path, "Packed array exceeds the item limit.")
+		return null
+	handler.location = path
+	var ruleset := {"context": self, "field": field, "path": path, "depth": depth,
+			"automatic_resource_references": _project, "property_reference_values": _profile._objects}
+	var result: Variant = handler.to_json(value, ruleset)
+	if _report.error != OK or kind in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
+		return result
+	# Typed fields already carry their type, so only AJSON's payload goes on disk.
+	return result.v
 
 
-static func decode(input: Variant, expected: Variant, profile: Profile, report: Report,
-		file: String = "", mode: int = ResourceLoader.CACHE_MODE_REUSE) -> Resource:
-	if not profile.is_valid():
-		report.fail("$", "Invalid allowlist.")
+func from_json(data: Dictionary, expected: Profile.Definition, file: String) -> Resource:
+	if not check(data, expected, file):
 		return null
-	var doc := Document.new(profile, report)
-	var data: Variant
-	if input is String:
-		data = doc.parse(input)
-	elif input is Dictionary and doc.plain(input):
-		data = input
-	if report.error != OK or not data is Dictionary:
-		report.fail("$", "Expected a JSON document.")
+	# No Resource is constructed before the complete graph passes validation.
+	for index in _order:
+		var record := _records[index]
+		if record.instance != null:
+			continue
+		record.instance = record.refresh if record.refresh != null else record.definition.create()
+		if record.instance == null:
+			_report.fail(record.location, "Cannot instantiate the registered type.")
+			_process_next_pass_functions.clear()
+			return null
+		_process_next_pass_functions.append(_object_type_handler.resolve_references.bind(record))
+	return _call_next_pass_functions()
+
+
+func _from_json(value: Variant, field: Field, scope: FileScope, owner: Record, path: String, depth: int) -> Variant:
+	if depth > _profile.max_depth:
+		_report.fail(path, "Nesting limit exceeded.")
 		return null
-	var definition := profile._expected(expected)
-	if not file.is_empty() and data.get("$type") is String and Profile.valid_id(data["$type"]):
-		definition = profile._types.get(data["$type"])
-	var decoder := Decoder.new(doc, mode)
-	if not decoder.check(data, definition, file):
+	var kind := field.kind if field != null else TYPE_OBJECT
+	if kind == TYPE_NIL:
+		kind = typeof(value)
+		if kind == TYPE_DICTIONARY and value.has("$i64"):
+			kind = TYPE_INT
+	if kind in primitive_types:
+		return Numbers.primitive(value, kind, _report, path)
+	var type := type_string(kind)
+	if kind == TYPE_OBJECT:
+		if value == null and field != null:
+			return null
+		if not value is Dictionary:
+			_report.fail(path, "Expected a resource or reference.")
+			return null
+		type = "A2JRef" if field != null and value.has("$ref") else "Obj"
+	elif kind not in [TYPE_ARRAY, TYPE_DICTIONARY]:
+		if not Numbers.valid_parts(value, kind, _report, path):
+			return null
+		if kind >= TYPE_PACKED_BYTE_ARRAY and value is String:
+			_document.items_left -= Numbers.packed_count(value, kind)
+			if _document.items_left < 0:
+				_report.fail(path, "Packed array exceeds the item limit.")
+				return null
+		# The declared property supplies the AJSON tag, never the input document.
+		var tag := type
+		if kind in [TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_VECTOR4I]:
+			tag = "VectorI"
+		value = {".t": tag, "v": value}
+	var handler: TypeHandler = type_handlers.get(type)
+	if handler == null:
+		_report.fail(path, "Unsupported field type.")
 		return null
-	return decoder.build()
+	handler.location = path
+	var ruleset := {"context": self, "field": field, "path": path, "depth": depth,
+			"scope": scope, "owner": owner, "property_reference_values": _profile._objects}
+	return handler.from_json(value, ruleset)
+
+
+func _call_next_pass_functions() -> Resource:
+	# Populate children first. Back-edges already have an instance to point to.
+	for callable: Callable in _process_next_pass_functions:
+		callable.call(self)
+	_process_next_pass_functions.clear()
+	for index in _order:
+		var record := _records[index]
+		if index != 0 and record.refresh == null and not record.file.is_empty() and not _cache(record):
+			return null
+	return _records[0].instance

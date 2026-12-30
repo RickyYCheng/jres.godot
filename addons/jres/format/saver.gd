@@ -2,7 +2,7 @@
 class_name JResFormatSaver
 extends ResourceFormatSaver
 
-const Codec := preload("../a2j/a2j.gd")
+const Codec := preload("../a2j/codec.gd")
 const Report := preload("../report.gd")
 const Settings := preload("../settings.gd")
 const Storage := preload("../storage.gd")
@@ -21,7 +21,7 @@ func _recognize(resource: Resource) -> bool:
 	var id := source.get_global_name() if source != null else StringName(resource.get_class())
 	if id == &"" or not types.has(id):
 		return false
-	var profile := Settings.profile(true)
+	var profile := Settings.profile()
 	return profile.is_valid() and profile._definition(resource) != null
 
 
@@ -40,7 +40,7 @@ func _save(resource: Resource, path: String, _flags: int) -> Error:
 	if not Storage.project_path(path):
 		return ERR_UNAUTHORIZED
 	var report := Report.new()
-	var text := Codec.stringify(resource, Settings.profile(true), report)
+	var text := Codec.stringify(resource, Settings.profile(), report, path)
 	if report.error == OK:
 		Storage.write(path, text, report)
 	if report.error != OK:

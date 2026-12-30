@@ -51,7 +51,7 @@ func test_storage_fields_keep_declared_container_types() -> void:
 		expect_equal(restored.journal, item.journal)
 
 
-func test_cycles_fail_on_read_and_write() -> void:
+func test_self_reference_survives_write_and_read() -> void:
 	var profile := JRes.Profile.new()
 	expect_true(profile.allow_type(JResTestItem, ["child", "amount"]))
 	var report := JRes.Report.new()
@@ -59,12 +59,24 @@ func test_cycles_fail_on_read_and_write() -> void:
 	item.child = item
 	var encoded := JRes.stringify(item, profile, report)
 	item.child = null
-	expect_empty(encoded)
-	expect_not_equal(report.error, OK)
+	expect_not_empty(encoded)
+	expect_equal(report.error, OK)
+	var result := JRes.parse(encoded, JResTestItem, profile, report) as JResTestItem
+	expect_not_null(result)
+	if result:
+		expect_true(is_same(result, result.child))
+		expect_equal(JRes.stringify(result, profile), encoded)
+		result.child = null
 	var data := JRes.from_native(item, profile)
 	data.child = {"$type": "JResTestItem", "$id": 1, "amount": 1, "child": {"$ref": 1}}
+	var nested := JRes.to_native(data, JResTestItem, profile, report) as JResTestItem
+	expect_not_null(nested)
+	if nested:
+		expect_true(is_same(nested.child, nested.child.child))
+		nested.child.child = null
+	data.child.child = {"$ref": 2}
 	expect_null(JRes.to_native(data, JResTestItem, profile, report))
-	expect_not_equal(report.error, OK)
+	expect_equal(report.path, "$.child.child")
 
 
 func test_builtin_setters_match_godot_and_explicit_rules_can_reject() -> void:

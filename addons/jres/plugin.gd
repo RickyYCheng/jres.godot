@@ -1,13 +1,11 @@
 @tool
 extends EditorPlugin
 
-const Inspector := preload("editor/inspector.gd")
 const Config := preload("editor/config.gd")
-const MENU := "JRes 白名单…"
+const MENU := "JRes Allowlist…"
 const Loader := preload("format/loader.gd")
 const Saver := preload("format/saver.gd")
 var _config: Config
-var _inspector: Inspector
 var _bootstrap: Loader
 var _saver: Saver
 
@@ -21,13 +19,10 @@ func _enter_tree() -> void:
 	_config = Config.new()
 	EditorInterface.get_base_control().add_child(_config)
 	add_tool_menu_item(MENU, _config.open)
-	_inspector = Inspector.new()
-	add_inspector_plugin(_inspector)
 	EditorInterface.get_resource_filesystem().script_classes_updated.connect(_classes_updated)
 
 
 func _exit_tree() -> void:
-	remove_inspector_plugin(_inspector)
 	remove_tool_menu_item(MENU)
 	_config.queue_free()
 	EditorInterface.get_resource_filesystem().script_classes_updated.disconnect(_classes_updated)
