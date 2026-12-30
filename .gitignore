@@ -1,0 +1,9 @@
+.godot/
+.artifacts/
+*.tmp
+*.log
+*.tap
+*.jres.*.tmp
+*.translation
+.DS_Store
+Thumbs.db
