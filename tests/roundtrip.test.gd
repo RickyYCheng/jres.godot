@@ -17,6 +17,38 @@ func test_text_and_native_data() -> void:
 		expect_equal(JRes.stringify(JRes.parse(text, JResHit, profile), profile), text)
 
 
+func test_json_control_characters_and_literal_backslashes() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(JResTestValues, ["strings", "options"]))
+	var original := JResTestValues.new()
+	var controls := ""
+	for code in range(1, 32):
+		controls += String.chr(code)
+	original.strings.append(controls)
+	for count in range(5):
+		original.strings.append("\\".repeat(count) + String.chr(11))
+		original.strings.append("\\".repeat(count) + "v")
+	original.options = {controls: "literal \\u000b"}
+	var text := JRes.stringify(original, profile)
+	expect_contains(text, r"\u0001")
+	expect_contains(text, r"\u000b")
+	expect_contains(text, r"\u001f")
+	var copy := JRes.parse(text, JResTestValues, profile) as JResTestValues
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.strings, original.strings)
+		expect_equal(copy.options, original.options)
+	# Godot's JSON parser represents all JSON numbers as floats.
+	expect_equal(JSON.parse_string(text), {
+		"$version": 1.0, "$schema": 1.0, "$type": "JResTestValues",
+		"strings": Array(original.strings), "options": original.options,
+	})
+	var report := JRes.Report.new()
+	profile.max_bytes = text.to_utf8_buffer().size() - 1
+	expect_equal(JRes.stringify(original, profile, report), "")
+	expect_not_equal(report.error, OK)
+
+
 func test_nested_aliased_and_sparse() -> void:
 	var profile := F.rules()
 	var original := F.combo()

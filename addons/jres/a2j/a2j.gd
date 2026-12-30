@@ -87,13 +87,16 @@ func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant
 		return null
 	var kind := typeof(value)
 	var expected := field.kind if field != null else TYPE_OBJECT
+	# Empty native resource slots can have TYPE_OBJECT even when equal to null.
+	if value == null and expected in [TYPE_NIL, TYPE_OBJECT]:
+		return null
 	if expected == TYPE_NIL:
 		if kind == TYPE_INT:
 			return {"$i64": str(value)}
 		if kind not in primitive_types and kind not in [TYPE_ARRAY, TYPE_DICTIONARY]:
 			_report.fail(path, "Unsupported untyped value.")
 			return null
-	elif kind != expected and not (expected == TYPE_OBJECT and value == null):
+	elif kind != expected:
 		_report.fail(path, "Value does not match the declared type.")
 		return null
 	if kind in primitive_types:

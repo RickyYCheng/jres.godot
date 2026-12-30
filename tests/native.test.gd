@@ -50,6 +50,28 @@ func test_native_strings_and_names_use_their_declared_type() -> void:
 		expect_equal(copy.action, event.action)
 
 
+func test_empty_native_resource_slots_serialize_as_null_without_a_child_registration() -> void:
+	var profile := JRes.Profile.new()
+	var report := JRes.Report.new()
+	for pair: Array in [[GradientTexture1D.new(), "gradient"], [BoxMesh.new(), "material"],
+			[LabelSettings.new(), "font"], [AtlasTexture.new(), "atlas"]]:
+		var original: Resource = pair[0]
+		var property: String = pair[1]
+		var type := original.get_class()
+		expect_true(profile.allow_builtin(type, [property]))
+		expect_null(original.get(property))
+		var data := JRes.from_native(original, profile, report)
+		expect_equal(report.error, OK, str(report))
+		expect_true(data.has(property))
+		expect_equal(typeof(data.get(property)), TYPE_NIL)
+		var text := JRes.stringify(original, profile, report)
+		expect_not_empty(text, str(report))
+		var copy := JRes.parse(text, type, profile, report)
+		expect_not_null(copy, str(report))
+		if copy:
+			expect_null(copy.get(property))
+
+
 func test_nested_native_resource_needs_its_own_type_permission() -> void:
 	var report := JRes.Report.new()
 	var profile := JRes.Profile.new()
@@ -178,10 +200,15 @@ func test_project_native_texture_references_gradient_and_external_save_embeds_it
 	var path := "res://.godot/%s.jres" % name
 	var child_path := "res://.godot/%s-gradient.jres" % name
 	var save_path := "user://%s.jres" % name
+	var texture := GradientTexture1D.new()
+	expect_equal(ResourceSaver.save(texture, path), OK)
+	var empty := ResourceLoader.load(path, "Texture2D", ResourceLoader.CACHE_MODE_IGNORE) as GradientTexture1D
+	expect_not_null(empty)
+	if empty:
+		expect_null(empty.gradient)
 	var gradient := Gradient.new()
 	gradient.colors = PackedColorArray([Color.CORAL, Color.AQUA])
 	expect_equal(ResourceSaver.save(gradient, child_path), OK)
-	var texture := GradientTexture1D.new()
 	texture.width = 129
 	texture.gradient = ResourceLoader.load(child_path, "Gradient") as Gradient
 	expect_equal(ResourceSaver.save(texture, path), OK)
