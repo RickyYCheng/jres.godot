@@ -47,6 +47,9 @@ static func read(path: String, limit: int, report: Report) -> String:
 		report.fail("$", "Invalid file contents.")
 		return ""
 	var text := bytes.get_string_from_utf8()
+	# Godot consumes a leading UTF-8 BOM. Compare only the decoded payload.
+	if bytes.size() >= 3 and bytes[0] == 0xef and bytes[1] == 0xbb and bytes[2] == 0xbf:
+		bytes = bytes.slice(3)
 	if text.to_utf8_buffer() != bytes:
 		report.fail("$", "Expected UTF-8 data.")
 		return ""

@@ -69,6 +69,29 @@ func test_failed_read_does_not_change_file() -> void:
 	expect_equal(DirAccess.remove_absolute(path), OK)
 
 
+func test_utf8_bom_matches_file_access_and_counts_toward_file_size() -> void:
+	var path := _path()
+	var text := JRes.stringify(F.hit(74))
+	var bytes := PackedByteArray([0xef, 0xbb, 0xbf])
+	bytes.append_array(text.to_utf8_buffer())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	expect_true(file.store_buffer(bytes))
+	file.close()
+	expect_equal(FileAccess.get_file_as_string(path), text)
+	var report := JRes.Report.new()
+	var rules := F.rules()
+	rules.max_bytes = bytes.size()
+	var hit := JRes.load(path, JResHit, rules, report) as JResHit
+	expect_not_null(hit, str(report))
+	if hit:
+		expect_equal(hit.power, 74)
+	rules.max_bytes -= 1
+	expect_null(JRes.load(path, JResHit, rules, report))
+	expect_not_equal(report.error, OK)
+	expect_equal(FileAccess.get_file_as_bytes(path), bytes)
+	expect_equal(DirAccess.remove_absolute(path), OK)
+
+
 func test_data_migration_before_construction() -> void:
 	var profile := F.rules()
 	profile.version = 2

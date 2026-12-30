@@ -8,6 +8,35 @@ const Fields := [
 ]
 
 
+class StoredTypes extends Resource:
+	enum State { WAIT, MOVE }
+	@export_storage var states: Array[State] = []
+	@export_storage var labels: Dictionary[JResTestValues.Mode, String] = {}
+	@export_storage var keys: Dictionary[Key, MouseButton] = {}
+	@export_storage var hits: Array[JResHit] = []
+
+
+func test_typed_storage_distinguishes_enums_and_resource_classes() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(StoredTypes, ["states", "labels", "keys", "hits"], &"stored"))
+	expect_true(profile.allow_type(JResHit, ["power"]))
+	var original := StoredTypes.new()
+	original.states = [StoredTypes.State.MOVE, StoredTypes.State.WAIT]
+	original.labels = {JResTestValues.Mode.SECOND: "two"}
+	original.keys = {KEY_SPACE: MOUSE_BUTTON_LEFT}
+	original.hits = [JResHit.new(), null]
+	var text := JRes.stringify(original, profile)
+	var copy := JRes.parse(text, StoredTypes, profile) as StoredTypes
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.states, original.states)
+		expect_equal(copy.labels, original.labels)
+		expect_equal(copy.keys, original.keys)
+		expect_equal(copy.hits.get_typed_script(), JResHit)
+		expect_equal(copy.hits[0].power, original.hits[0].power)
+		expect_null(copy.hits[1])
+
+
 func test_math_packed_and_container_values_match_the_original() -> void:
 	var profile := JRes.Profile.new()
 	expect_true(profile.allow_type(Values, Fields, &"values"))

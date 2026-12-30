@@ -26,10 +26,10 @@ func _init(type: int, class_id: StringName = &"", hint: int = PROPERTY_HINT_NONE
 	if kind == TYPE_OBJECT and "," in String(target):
 		target = _resource_base(target)
 	if kind == TYPE_ARRAY:
-		element = _part(text)
+		element = _part(text, hint == PROPERTY_HINT_ARRAY_TYPE)
 	if kind == TYPE_DICTIONARY:
-		key = _part(text.get_slice(";", 0))
-		element = _part(text.get_slice(";", 1))
+		key = _part(text.get_slice(";", 0), hint == PROPERTY_HINT_DICTIONARY_TYPE)
+		element = _part(text.get_slice(";", 1), hint == PROPERTY_HINT_DICTIONARY_TYPE)
 
 
 ## Native resource pickers can list several classes and exclusions. Only the
@@ -48,7 +48,7 @@ static func _resource_base(names: String) -> StringName:
 	return base
 
 
-func _part(text: String) -> RefCounted:
+func _part(text: String, named_type: bool) -> RefCounted:
 	# Godot encodes a container member as "type[/hint]:hint_string".
 	if text.is_empty() or text == "Variant":
 		return get_script().new(TYPE_NIL)
@@ -60,6 +60,13 @@ func _part(text: String) -> RefCounted:
 	for value_type in TYPE_MAX:
 		if type_string(value_type) == text:
 			return get_script().new(value_type)
+	# @export_storage describes enums by name (e.g. Key or MyClass.Mode).
+	# A class declaration takes precedence and never grants permission to instantiate it.
+	if named_type and not ClassDB.class_exists(text):
+		for entry in ProjectSettings.get_global_class_list():
+			if entry["class"] == text:
+				return get_script().new(TYPE_OBJECT, text)
+		return get_script().new(TYPE_INT)
 	return get_script().new(TYPE_OBJECT, text)
 
 
