@@ -1,0 +1,10 @@
+{
+	"$version": 1,
+	"$schema": 1,
+	"$type": "JResHit",
+	"power": 23,
+	"offset": [
+		0,
+		0
+	]
+}

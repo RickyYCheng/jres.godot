@@ -1,0 +1,21 @@
+{
+	"$version": 1,
+	"$schema": 1,
+	"$type": "JResCombo",
+	"title": "流星",
+	"embedded": {
+		"$type": "JResHit",
+		"power": 45,
+		"offset": [
+			0,
+			0
+		]
+	},
+	"repeat_hit": null,
+	"shared_hit": {
+		"$ref": "effects.spark"
+	},
+	"steps": [],
+	"variants": {},
+	"enabled": true
+}

@@ -1,0 +1,48 @@
+@tool
+class_name JResFormatSaver
+extends ResourceFormatSaver
+
+const Codec := preload("../a2j/a2j.gd")
+const Report := preload("../report.gd")
+const Settings := preload("../settings.gd")
+const Storage := preload("../storage.gd")
+
+# The editor plugin installs one priority saver. The automatic one is for games.
+var editor_priority := false
+
+
+func _recognize(resource: Resource) -> bool:
+	if (Engine.is_editor_hint() and not editor_priority) or resource == null or resource is Script:
+		return false
+	var types: Variant = ProjectSettings.get_setting(Settings.TYPES, {})
+	if not types is Dictionary or types.is_empty():
+		return false
+	var source: Script = resource.get_script()
+	var id := source.get_global_name() if source != null else StringName(resource.get_class())
+	if id == &"" or not types.has(id):
+		return false
+	var profile := Settings.profile(true)
+	return profile.is_valid() and profile._definition(resource) != null
+
+
+func _get_recognized_extensions(resource: Resource) -> PackedStringArray:
+	if _recognize(resource):
+		return PackedStringArray(["jres"])
+	return PackedStringArray()
+
+
+func _recognize_path(_resource: Resource, path: String) -> bool:
+	return Storage.project_path(ProjectSettings.localize_path(path))
+
+
+func _save(resource: Resource, path: String, _flags: int) -> Error:
+	path = ProjectSettings.localize_path(path)
+	if not Storage.project_path(path):
+		return ERR_UNAUTHORIZED
+	var report := Report.new()
+	var text := Codec.stringify(resource, Settings.profile(true), report)
+	if report.error == OK:
+		Storage.write(path, text, report)
+	if report.error != OK:
+		push_error(str(report))
+	return report.error

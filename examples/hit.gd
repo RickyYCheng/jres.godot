@@ -1,4 +1,3 @@
-@tool
 class_name JResHit
 extends Resource
 

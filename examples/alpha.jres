@@ -1,0 +1,44 @@
+{
+	"$version": 1,
+	"$schema": 1,
+	"$type": "JResCombo",
+	"title": "星光",
+	"embedded": {
+		"$type": "JResHit",
+		"power": 37,
+		"offset": [
+			-1.25,
+			4
+		],
+		"$id": 1
+	},
+	"repeat_hit": {
+		"$ref": 1
+	},
+	"shared_hit": {
+		"$ref": "effects.spark"
+	},
+	"steps": [
+		{
+			"$ref": 1
+		},
+		null,
+		{
+			"$type": "JResHit",
+			"power": 19,
+			"offset": [
+				1,
+				0
+			]
+		},
+		{
+			"$ref": 1
+		}
+	],
+	"variants": {
+		"normal": {
+			"$ref": 1
+		}
+	},
+	"enabled": true
+}

@@ -8,7 +8,20 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/vest/plugin.cfg")
+enabled=PackedStringArray("res://addons/jres/plugin.cfg", "res://addons/vest/plugin.cfg")
+
+[jres]
+
+types={
+"JResCombo": PackedStringArray("title", "embedded", "repeat_hit", "shared_hit", "steps", "variants", "enabled"),
+"JResHit": PackedStringArray("power", "offset")
+}
+external_types={
+"JResHit": PackedStringArray("power", "offset")
+}
+references={
+"effects.spark": "uid://cyy2igosjlnnt"
+}
 
 [rendering]
 
