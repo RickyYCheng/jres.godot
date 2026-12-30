@@ -11,6 +11,7 @@ var _fields := Tree.new()
 var _note := Label.new()
 var _remove: Button
 var _paths := {}
+var _types := {}
 
 
 func _init() -> void:
@@ -42,27 +43,31 @@ func _init() -> void:
 func open() -> void:
 	_paths = Settings.class_paths()
 	_search.text = ""
-	_refresh()
+	var entries: Variant = ProjectSettings.get_setting(Settings.TYPES, {})
+	_search.editable = entries is Dictionary and entries.keys().all(func(key: Variant) -> bool:
+		return key is String or key is StringName)
+	if _search.editable:
+		_types = entries
+		_refresh()
+	else:
+		_names.clear()
+		_filter("")
+		_note.text = "In Project Settings, set jres/types to a dictionary keyed by resource type names."
 	popup_centered_clamped(Vector2i(Vector2(496, 434) * EditorInterface.get_editor_scale()), 0.9)
 	_search.grab_focus()
 
 
-func _settings() -> Dictionary:
-	return ProjectSettings.get_setting(Settings.TYPES, {}).duplicate(true)
-
-
 func _refresh() -> void:
-	var settings := _settings()
-	_names.assign(settings.keys())
+	_names.assign(_types.keys())
 	_names.sort()
 	var choices: Array[String] = []
 	var parents := Settings.script_parents()
 	for type: String in _paths:
 		var base := Settings.base_type(type, parents)
-		if Profile._instantiable_base(base) and not settings.has(type):
+		if Profile._instantiable_base(base) and not _types.has(type):
 			choices.append(type)
 	for type: String in ClassDB.get_inheriters_from_class("Resource"):
-		if not settings.has(type) and Profile._native_type(type) and not Profile._properties(type).is_empty():
+		if not _types.has(type) and Profile._native_type(type) and not Profile._properties(type).is_empty():
 			choices.append(type)
 	choices.sort()
 	_names.append_array(choices)
@@ -86,8 +91,9 @@ func _filter(query: String) -> void:
 
 func _select(index: int) -> void:
 	var name := _selector.get_item_text(index)
-	var settings := _settings()
-	_remove.disabled = not settings.has(name)
+	var selected: Variant = _types.get(name, [])
+	var valid := typeof(selected) in [TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY]
+	_remove.disabled = not _types.has(name)
 	_fields.clear()
 	var root := _fields.create_item()
 	var groups := _field_groups(name)
@@ -105,11 +111,13 @@ func _select(index: int) -> void:
 			item.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
 			item.set_editable(0, true)
 			item.set_text(0, field)
-			item.set_checked(0, field in settings.get(name, []))
+			item.set_checked(0, valid and field in selected)
 	get_ok_button().disabled = groups.is_empty()
 	_note.text = "JRes reads and writes only checked fields. Plan a migration before changing fields in existing files."
 	if groups.is_empty():
 		_note.text = "No eligible fields. Choose a Resource type with stored fields and a constructor that needs no arguments."
+	elif not valid:
+		_note.text = "This type has an invalid field list. Select the fields to save or click Remove."
 
 
 func _field_groups(type: String) -> Dictionary:
@@ -147,7 +155,7 @@ func _field_groups(type: String) -> Dictionary:
 func _apply(remove: bool) -> void:
 	if _selector.selected < 0:
 		return
-	var settings := _settings()
+	var settings := _types.duplicate()
 	var name := _selector.get_item_text(_selector.selected)
 	if remove:
 		settings.erase(name)

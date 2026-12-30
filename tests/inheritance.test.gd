@@ -98,3 +98,27 @@ func test_inherited_fields_are_selected_per_concrete_class() -> void:
 	data.offset = [10, 2]
 	expect_null(JRes.to_native(data, JResTestCritical, profile, report))
 	expect_not_equal(report.error, OK)
+
+
+func test_project_type_hint_accepts_abstract_ancestors_without_registering_them() -> void:
+	var original: Dictionary = ProjectSettings.get_setting("jres/types")
+	var configured := original.duplicate()
+	configured.JResTestPulse = PackedStringArray(PULSE)
+	ProjectSettings.set_setting("jres/types", configured)
+	var path := "res://.godot/pulse-%d.jres" % Time.get_ticks_usec()
+	var pulse := JResTestPulse.new()
+	pulse.base_value = 81
+	expect_equal(ResourceSaver.save(pulse, path), OK)
+	for hint: String in ["JResTestEffectBase", "JResTestScaledEffect", "JResTestPulse"]:
+		expect_contains(ResourceLoader.get_recognized_extensions_for_type(hint), "jres")
+		expect_true(ResourceLoader.exists(path, hint))
+		var copy := ResourceLoader.load(path, hint, ResourceLoader.CACHE_MODE_IGNORE) as JResTestPulse
+		expect_not_null(copy)
+		if copy:
+			expect_equal(copy.evaluate(), pulse.evaluate())
+	var report := JRes.Report.new()
+	expect_null(JRes.load(path, JResTestEffectBase, null, report))
+	expect_not_equal(report.error, OK)
+	expect_not_null(JRes.load(path, JResTestPulse, null, report))
+	ProjectSettings.set_setting("jres/types", original)
+	expect_equal(DirAccess.remove_absolute(path), OK)

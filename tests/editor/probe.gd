@@ -388,6 +388,7 @@ func _project_menu(label: String, window_type: String) -> Window:
 
 
 func _configure() -> void:
+	await _check_manual_settings()
 	var dialog := await _project_menu("JRes Allowlist…", "ConfirmationDialog") as ConfirmationDialog
 	if not _check(dialog != null, "allowlist dialog"):
 		return
@@ -435,6 +436,25 @@ func _configure() -> void:
 	_check(Array(project.JResHit) == ["power", "offset"], "custom resource fields unchanged")
 	_check(not disk.has_section_key("jres", "external_types"), "no duplicate type list")
 	_check(not disk.has_section_key("jres", "references"), "no file registry")
+
+
+func _check_manual_settings() -> void:
+	var original: Dictionary = ProjectSettings.get_setting("jres/types")
+	for value: Variant in [42, {1: ["power"]}, {"JResHit": null}, {"JResHit": "power"}]:
+		ProjectSettings.set_setting("jres/types", value)
+		var dialog := await _project_menu("JRes Allowlist…", "ConfirmationDialog") as ConfirmationDialog
+		if not _check(dialog != null, "manual settings open without a script error"):
+			break
+		_check(ProjectSettings.get_setting("jres/types") == value, "opening preserves manual settings")
+		if value is Dictionary and value.has("JResHit"):
+			var tree := dialog.find_children("*", "Tree", true, false)[0] as Tree
+			for field in tree.get_root().get_first_child().get_children():
+				_check(not field.is_checked(0), "invalid field list grants no permissions")
+		else:
+			_check(dialog.get_ok_button().disabled, "cannot overwrite malformed project settings")
+		dialog.hide()
+		await _frames(2)
+	ProjectSettings.set_setting("jres/types", original)
 
 
 func _native() -> void:

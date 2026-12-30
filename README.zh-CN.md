@@ -94,7 +94,7 @@ func load_hit() -> HitData:
 
 嵌套资源中获准的字段会一同写入存档。读档时，插件不会根据存档中的引用打开其他文件。
 
-所有直接接口都可在最后传入 `profile` 和 `report`。省略配置或传入 `null` 时使用项目默认白名单，传入 `profile` 时只使用该份规则。读取时需由调用方提供预期的脚本类型或已登记的类型 ID。
+所有直接接口都可在最后传入 `profile` 和 `report`。省略配置或传入 `null` 时使用项目默认白名单，传入 `profile` 时只使用该份规则。
 
 | 接口 | 成功结果 | 失败结果 |
 | --- | --- | --- |
@@ -104,6 +104,8 @@ func load_hit() -> HitData:
 | `JRes.to_native(data, expected)` | Resource | `null` |
 | `JRes.save(resource, path)` | `OK` | Godot 错误码 |
 | `JRes.load(path, expected)` | Resource | `null` |
+
+`expected` 必须与根资源登记的具体脚本或类型 ID 一致。通过 Godot 的 `ResourceLoader` 读取工程文件时，可以用基类作为类型提示。
 
 `JRes.Report` 保存本次操作的 `error`、`path` 和 `message`。字段位置形如 `$.steps[2].power`。未传入报告时，转换错误输出到 Godot 的错误日志。
 

@@ -103,7 +103,9 @@ Each save includes the allowed fields of nested resources. Loading a save never 
 | `JRes.save(resource, path)` | `OK` | Godot error code |
 | `JRes.load(path, expected)` | Resource | `null` |
 
-Pass a script or a registered type ID as `expected`. Each call accepts two optional trailing arguments, `profile` and `report`. A `JRes.Report` records the error code, field path (such as `$.steps[2].power`), and message. Without a report, the plugin logs conversion errors to Godot.
+For `expected`, pass the exact registered script or type ID of the root resource. When loading a project file through Godot's `ResourceLoader`, you can use a base class as a type hint.
+
+Each call accepts two optional trailing arguments, `profile` and `report`. A `JRes.Report` records the error code, field path (such as `$.steps[2].power`), and message. Without a report, the plugin logs conversion errors to Godot.
 
 ## Optional rules
 
