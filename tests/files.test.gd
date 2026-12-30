@@ -7,16 +7,17 @@ func _path() -> String:
 	return "user://jres-test-%d-%d.jres" % [OS.get_process_id(), Time.get_ticks_usec()]
 
 
-func test_save_read_replace_and_protect_original() -> void:
+func test_save_overwrite_and_validate_before_writing() -> void:
 	var profile := F.rules()
 	var report := JRes.Report.new()
 	var path := _path()
-	expect_equal(JRes.save(F.hit(3), path, profile, report), OK)
+	expect_equal(JRes.save(F.hit(1000), path, profile, report), OK)
 	var first := JRes.load(path, JResHit, profile, report) as JResHit
 	expect_not_null(first)
 	if first:
-		expect_equal(first.power, 3)
+		expect_equal(first.power, 1000)
 	expect_equal(JRes.save(F.hit(4), path, profile, report), OK)
+	expect_equal(FileAccess.get_file_as_string(path), JRes.stringify(F.hit(4), profile))
 	var second := JRes.load(path, JResHit, profile, report) as JResHit
 	expect_not_null(second)
 	if second:
@@ -45,7 +46,12 @@ func test_wrong_extension_missing_path_and_directory_conflict() -> void:
 	expect_false(FileAccess.file_exists(path + ".tres"))
 	expect_not_equal(JRes.save(F.hit(), path + "/missing.jres", profile, report), OK)
 	expect_equal(DirAccess.make_dir_absolute(path), OK)
-	expect_not_equal(JRes.save(F.hit(), path, profile, report), OK)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	var open_error := FileAccess.get_open_error()
+	expect_null(file)
+	expect_not_equal(open_error, OK)
+	expect_equal(JRes.save(F.hit(), path, profile, report), open_error)
+	expect_equal(report.error, open_error)
 	expect_true(DirAccess.dir_exists_absolute(path))
 	expect_equal(DirAccess.remove_absolute(path), OK)
 

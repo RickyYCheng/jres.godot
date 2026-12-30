@@ -57,40 +57,11 @@ static func write(path: String, text: String, report: Report) -> Error:
 	if path.get_extension().to_lower() != "jres" or text.is_empty():
 		report.fail("$", "Expected a .jres file and valid text.", ERR_INVALID_PARAMETER)
 		return report.error
-	var suffix := ".%d.%d.%d" % [OS.get_process_id(), OS.get_thread_caller_id(), Time.get_ticks_usec()]
-	var temp := path + suffix + ".tmp"
-	var previous := path + suffix + ".old.tmp"
-	if FileAccess.file_exists(temp) or FileAccess.file_exists(previous):
-		report.fail("$", "File transaction already exists.", ERR_ALREADY_EXISTS)
-		return report.error
-	var file := FileAccess.open(temp, FileAccess.WRITE)
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
-		report.fail("$", "Cannot create temporary file.", FileAccess.get_open_error())
+		report.fail("$", "Cannot open the file for writing.", FileAccess.get_open_error())
 		return report.error
-	var bytes := text.to_utf8_buffer()
-	var stored := file.store_buffer(bytes)
-	file.flush()
-	var complete := stored and file.get_error() == OK and file.get_length() == bytes.size()
-	file.close()
-	if not complete:
-		DirAccess.remove_absolute(temp)
+	if not file.store_string(text) or file.get_error() != OK:
 		report.fail("$", "Could not write complete document.", ERR_FILE_CANT_WRITE)
-		return report.error
-
-	# On Windows a rename onto an existing target can remove it before the move.
-	var replacing := FileAccess.file_exists(path)
-	if replacing and DirAccess.rename_absolute(path, previous) != OK:
-		DirAccess.remove_absolute(temp)
-		report.fail("$", "Cannot preserve old file.", ERR_FILE_CANT_WRITE)
-		return report.error
-	var err := DirAccess.rename_absolute(temp, path)
-	if err != OK:
-		DirAccess.remove_absolute(temp)
-		if replacing and DirAccess.rename_absolute(previous, path) != OK:
-			report.fail("$", "Restore the original from the adjacent .old.tmp file.", err)
-		else:
-			report.fail("$", "Cannot commit file.", err)
-		return report.error
-	if replacing and DirAccess.remove_absolute(previous) != OK:
-		push_warning("JRes: saved file, but could not remove old temporary copy.")
-	return OK
+	file.close()
+	return report.error

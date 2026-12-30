@@ -1,10 +1,10 @@
 <p align="center">
-  <img src=".github/banner.png" width="640" alt="JRes 让 Godot 资源以 JSON 保存。Inspector 中的资源和同一份数据的 JSON 表示。">
+  <img src=".github/banner.png" width="640" alt="jres.godot 让 Godot 资源以 JSON 保存。Inspector 中的资源和同一份数据的 JSON 表示。">
 </p>
 
-<h1 align="center">JRes</h1>
+<h1 align="center">jres.godot</h1>
 
-JRes 为 Godot 提供**安全的资源加载和 JSON 序列化**。你可以在 Inspector 中编辑游戏数据，也可以用相同的资源类型读写**游戏存档**和 Mod 配置。JRes 只读写你明确授权的类型和字段。外部数据不能让 JRes 加载脚本或打开其他文件。
+jres.godot 为 Godot 提供**安全的资源加载和 JSON 序列化**。你可以在 Inspector 中编辑游戏数据，也可以用相同的资源类型读写**游戏存档**和 Mod 配置。插件只读写你明确授权的类型和字段。外部数据不能让插件加载脚本或打开其他文件。
 
 <p align="center">
   <a href="#安装">安装</a> ·
@@ -18,7 +18,7 @@ JRes 为 Godot 提供**安全的资源加载和 JSON 序列化**。你可以在 
 
 需要 Godot 4.8 标准版。
 
-1. 在 **Godot Asset Library** 或 **Godot Asset Store** 搜索 **JRes** 并安装。也可以手动将 `addons/jres` 复制到项目的同名目录。
+1. 在 **Godot Asset Library** 或 **Godot Asset Store** 搜索 **jres.godot** 并安装。也可以手动将 `addons/jres` 复制到项目的同名目录。
 2. 在「项目设置 → 插件」启用 **JRes**。
 
 ## 工程资源
@@ -50,9 +50,9 @@ func read_hit() -> HitData:
 
 ### 原生资源
 
-使用 JRes 无需继承专用基类。以 `CircleShape2D` 为例，在白名单搜索该类型并勾选 `radius`。在文件系统中新建圆形，保存为 `circle.jres`，在 Inspector 改半径后保存。重新打开工程，`load("res://circle.jres") as CircleShape2D` 读回的是无附加脚本的原生资源。
+原生资源可以直接使用，无需继承专用基类。以 `CircleShape2D` 为例，在白名单搜索该类型并勾选 `radius`。在文件系统中新建圆形，保存为 `circle.jres`，在 Inspector 改半径后保存。重新打开工程，`load("res://circle.jres") as CircleShape2D` 读回的是无附加脚本的原生资源。
 
-每种类型只需选择一次要保存的字段，JRes 会按 Godot 中声明的属性类型自动转换。嵌套资源也要配置相应类型，例如使用 `GradientTexture1D` 的渐变时还要选择 `Gradient` 的字段。脚本继承原生资源时，可以同时选择继承的原生属性和脚本定义的属性。
+每种类型只需选择一次要保存的字段，插件会按 Godot 中声明的属性类型自动转换。嵌套资源也要配置相应类型，例如使用 `GradientTexture1D` 的渐变时还要选择 `Gradient` 的字段。脚本继承原生资源时，可以同时选择继承的原生属性和脚本定义的属性。
 
 ## JSON 序列化
 
@@ -82,7 +82,9 @@ func load_hit() -> HitData:
 	return hit
 ```
 
-嵌套资源中获准的字段会一同写入存档。读档时，JRes 不会根据存档中的引用打开其他文件。
+编辑器和运行时都沿用 Godot 的 `FileAccess` 保存行为。序列化失败时，目标文件保持不变。
+
+嵌套资源中获准的字段会一同写入存档。读档时，插件不会根据存档中的引用打开其他文件。
 
 所有直接接口都可在最后传入 `profile` 和 `report`。省略配置或传入 `null` 时使用项目默认白名单，传入 `profile` 时只使用该份规则。读取时需由调用方提供预期的脚本类型或已登记的类型 ID。
 
@@ -96,8 +98,6 @@ func load_hit() -> HitData:
 | `JRes.load(path, expected)` | Resource | `null` |
 
 `JRes.Report` 保存本次操作的 `error`、`path` 和 `message`。字段位置形如 `$.steps[2].power`。未传入报告时，转换错误输出到 Godot 的错误日志。
-
-保存时，JRes 先将数据写入同目录的临时文件，再替换目标文件。替换期间会保留原文件，替换失败时会尝试恢复。突然断电时无法保证恢复。
 
 ### 为不同用途单独配置
 
@@ -130,7 +130,7 @@ func read_mod(text: String) -> HitData:
 
 ## 属性与引用
 
-JRes 先校验结构、授权、类型、引用和调用方提供的规则，再按 Godot 的属性列表顺序赋值。白名单勾选顺序和 JSON 对象键顺序不决定 setter 顺序。范围、枚举等 Inspector 提示不会自动变成校验规则。
+插件先校验结构、授权、类型、引用和调用方提供的规则，再按 Godot 的属性列表顺序赋值。白名单勾选顺序和 JSON 对象键顺序不决定 setter 顺序。范围、枚举等 Inspector 提示不会自动变成校验规则。
 
 setter 可以截断、忽略输入或联动修改其他字段。加载后取得的是 Resource 最终保留的值，保存时读取当前属性。插件不会重放赋值或通过比较输入和输出判定成败。Godot 自己报告的属性错误仍由引擎处理。如果业务需要在构造对象前拒绝某些数据，应主动配置校验规则。
 
@@ -141,7 +141,7 @@ setter 可以截断、忽略输入或联动修改其他字段。加载后取得�
 
 ## 格式与限制
 
-文件是 UTF-8 JSON。`$version` 是 JRes 格式版本，`$schema` 是应用数据版本，当前默认均为 1。每条资源记录包含 `$type` 及已登记的全部字段。缺失字段、额外字段、重复 JSON 键、未知引用和不兼容的类型均会被拒绝。
+文件是 UTF-8 JSON。`$version` 是 `.jres` 格式版本，`$schema` 是应用数据版本，当前默认均为 1。每条资源记录包含 `$type` 及已登记的全部字段。缺失字段、额外字段、重复 JSON 键、未知引用和不兼容的类型均会被拒绝。
 
 直接接口可设置 `profile.version` 并使用 `migrate_from(previous, callback)` 登记升级函数。每次接收旧版 JSON 字典的副本，返回 `$schema` 加一的新字典。不得改变根类型或格式版本。迁移后的完整文档仍需经过本次配置的校验。
 
@@ -153,11 +153,11 @@ setter 可以截断、忽略输入或联动修改其他字段。加载后取得�
 
 ## 安全性
 
-白名单初始为空。JRes 在创建资源和赋值前检查整个文档，包括嵌套资源和引用。类型不符、出现额外字段或缺少必填字段时，加载会失败。
+白名单初始为空。插件在创建资源和赋值前检查整个文档，包括嵌套资源和引用。类型不符、出现额外字段或缺少必填字段时，加载会失败。
 
-项目代码、项目设置、类型实现及回调必须可信。授权字段意味着允许执行其 getter 和 setter，包括它们的副作用。处理外部数据时，只选择可以安全接收这些值的属性。JRes 禁止将脚本、场景、着色器、GDExtension、Callable、Signal 和 RID 作为数据还原。文档不能登记类型或指定要加载的脚本。
+项目代码、项目设置、类型实现及回调必须可信。授权字段意味着允许执行其 getter 和 setter，包括它们的副作用。处理外部数据时，只选择可以安全接收这些值的属性。插件禁止将脚本、场景、着色器、GDExtension、Callable、Signal 和 RID 作为数据还原。文档不能登记类型或指定要加载的脚本。
 
-原生 `load` 和 `preload` 只用于可信工程路径。外部配置和存档使用 `JRes.load` 或 `JRes.parse` 并传入预期类型。文件位置由应用选择。不要把用户提供的路径直接传给 Godot 的资源加载接口，也不要允许外部文件覆盖工程脚本或项目设置。插件的检查范围限于 JRes 格式和接口，不能限制其他插件、原生资源格式或游戏代码的行为。文件为明文，字段白名单不会加密数据。
+原生 `load` 和 `preload` 只用于可信工程路径。外部配置和存档使用 `JRes.load` 或 `JRes.parse` 并传入预期类型。文件位置由应用选择。不要把用户提供的路径直接传给 Godot 的资源加载接口，也不要允许外部文件覆盖工程脚本或项目设置。插件的检查范围限于 `.jres` 格式和插件自身的接口，不能限制其他插件、原生资源格式或游戏代码的行为。文件为明文，字段白名单不会加密数据。
 
 ## 开发验证
 
@@ -183,4 +183,4 @@ godot --headless --script res://tools/verify.gd -- --with-editor
 
 ## 许可与来源
 
-JRes 使用 MIT 许可，版权归 RickyYCheng 所有。序列化基于 Any-JSON 2.0.1 上游提交 `858ec3f` 改进，保留 PhosXD 与贡献者的 MIT 许可。
+jres.godot 使用 MIT 许可，版权归 RickyYCheng 所有。序列化基于 Any-JSON 2.0.1 上游提交 `858ec3f` 改进，保留 PhosXD 与贡献者的 MIT 许可。

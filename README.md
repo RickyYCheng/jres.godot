@@ -1,10 +1,10 @@
 <p align="center">
-  <img src=".github/banner.png" width="640" alt="JRes for Godot. Resource = JSON. A resource in the Inspector and its saved JSON data.">
+  <img src=".github/banner.png" width="640" alt="jres.godot. Resource = JSON. A resource in the Inspector and its saved JSON data.">
 </p>
 
-<h1 align="center">JRes</h1>
+<h1 align="center">jres.godot</h1>
 
-JRes lets you **load Godot resources safely** and **serialize them as JSON**. Edit game data in the Inspector and use the same resource types for **save games** and mod settings. JRes reads and writes only the types and fields you allow. External data cannot tell JRes to load scripts or open other files.
+jres.godot lets you **load Godot resources safely** and **serialize them as JSON**. Edit game data in the Inspector and use the same resource types for **save games** and mod settings. The plugin reads and writes only the types and fields you allow. External data cannot instruct it to load scripts or open other files.
 
 <p align="center">
   <a href="#installation">Installation</a> ·
@@ -18,7 +18,7 @@ JRes lets you **load Godot resources safely** and **serialize them as JSON**. Ed
 
 Requires Godot 4.8 Standard.
 
-1. Search for **JRes** in the **Godot Asset Library** or **Godot Asset Store** and install it. For a manual installation, copy `addons/jres` into your project.
+1. Search for **jres.godot** in the **Godot Asset Library** or **Godot Asset Store** and install it. For a manual installation, copy `addons/jres` into your project.
 2. Enable **JRes** in **Project Settings → Plugins**.
 
 ## Project resources
@@ -50,9 +50,9 @@ To inspect the saved allowlist, search for `jres` in **Project Settings → Gene
 
 ### Built-in resources
 
-JRes has no required base class. Search for **CircleShape2D** in the allowlist and check **radius**. Create a CircleShape2D in the FileSystem dock, save it as `circle.jres`, change its radius in the Inspector, and save again. After reopening, `load("res://circle.jres") as CircleShape2D` returns the built-in resource with no attached script.
+You can use built-in resources without a custom base class. Search for **CircleShape2D** in the allowlist and check **radius**. Create a CircleShape2D in the FileSystem dock, save it as `circle.jres`, change its radius in the Inspector, and save again. After reopening, `load("res://circle.jres") as CircleShape2D` returns the built-in resource with no attached script.
 
-Choose fields once per type. JRes converts their values using the types declared in Godot. For a nested resource such as the gradient of a `GradientTexture1D`, also configure the fields of `Gradient`. A script that extends a built-in type can include both inherited and script-defined properties.
+Choose fields once per type. The plugin converts their values using the types declared in Godot. For a nested resource such as the gradient of a `GradientTexture1D`, also configure the fields of `Gradient`. A script that extends a built-in type can include both inherited and script-defined properties.
 
 ## JSON serialization
 
@@ -82,6 +82,8 @@ func load_hit() -> HitData:
 	return hit
 ```
 
+Saving in the editor and at runtime follows Godot's standard `FileAccess` behavior. A serialization error leaves the destination file untouched.
+
 Each save includes the allowed fields of nested resources. Loading a save never follows references to other files.
 
 | Call | Success | Failure |
@@ -93,9 +95,7 @@ Each save includes the allowed fields of nested resources. Loading a save never 
 | `JRes.save(resource, path)` | `OK` | Godot error code |
 | `JRes.load(path, expected)` | Resource | `null` |
 
-Pass a script or a registered type ID as `expected`. Each call accepts two optional trailing arguments, `profile` and `report`. A `JRes.Report` records the error code, field path (such as `$.steps[2].power`), and message. Without a report, JRes logs conversion errors to Godot.
-
-File writes use a temporary file in the same directory. JRes preserves the previous file during replacement and tries to restore it if the rename fails. This does not guarantee recovery after power loss.
+Pass a script or a registered type ID as `expected`. Each call accepts two optional trailing arguments, `profile` and `report`. A `JRes.Report` records the error code, field path (such as `$.steps[2].power`), and message. Without a report, the plugin logs conversion errors to Godot.
 
 ## Optional rules
 
@@ -130,18 +130,18 @@ This profile accepts a record with just the `power` field.
 
 ## Properties and references
 
-JRes validates the document, references, types, and explicit rules before constructing resources. It sets fields in Godot property order, independently of JSON key order or the order in which you checked fields. Inspector range and enum hints do not impose extra validation.
+The plugin validates the document, references, types, and explicit rules before constructing resources. It sets fields in Godot property order, independently of JSON key order or the order in which you checked fields. Inspector range and enum hints do not impose extra validation.
 
-Setters can clamp values, ignore writes, or update other fields. JRes assigns each field once and saves the values returned by the getters. For example, if a setter clamps 120 to 100, loading succeeds and the next save writes 100. Godot retains its own diagnostics.
+Setters can clamp values, ignore writes, or update other fields. The plugin assigns each field once and saves the values returned by the getters. For example, if a setter clamps 120 to 100, loading succeeds and the next save writes 100. Godot retains its own diagnostics.
 
 - **Project files.** Drag a `.jres` file into a compatible Inspector field and save the parent. Godot keeps the link when you move or rename the file in the FileSystem dock.
 - **Shared files.** Saving the parent only writes the parent. In the Inspector, open the resource field's drop-down menu and choose **Save** to write that file while staying on the parent. Choose **Edit** to inspect the shared resource on its own.
 - **Embedded resources.** A resource without its own file is stored in its parent. Numeric `$id` and `$ref` markers preserve object identity across repeated and forward references.
-- **Cycles.** JRes can restore a resource pointing to itself or back to another resource, including through typed collections and between files. The Inspector can prevent you from creating a cycle interactively. Break any strong cycles you own before releasing the last outside reference. Godot's reference counting cannot reclaim a group that keeps itself alive.
+- **Cycles.** The plugin can restore a resource pointing to itself or back to another resource, including through typed collections and between files. The Inspector can prevent you from creating a cycle interactively. Break any strong cycles you own before releasing the last outside reference. Godot's reference counting cannot reclaim a group that keeps itself alive.
 
 ## Format and limits
 
-`$version` identifies the JRes format and `$schema` identifies the application data version. Both default to 1. Each resource record contains `$type` and every allowed field. Unknown or missing fields, duplicate JSON keys, incompatible types, and unresolved references fail validation.
+`$version` identifies the `.jres` format and `$schema` identifies the application data version. Both default to 1. Each resource record contains `$type` and every allowed field. Unknown or missing fields, duplicate JSON keys, incompatible types, and unresolved references fail validation.
 
 For versioned data, set `profile.version` and register `migrate_from(previous, callback)` for each upgrade. Each callback receives a copy of the old document and returns a dictionary with `$schema` incremented by one. Keep the root type and format version unchanged. The resulting document must pass validation.
 
@@ -153,9 +153,9 @@ For versioned data, set `profile.version` and register `migrate_from(previous, c
 
 ## Security
 
-The allowlist starts empty. JRes checks the entire document, including nested resources and references, before it creates resources or assigns properties. It rejects unexpected types, extra fields, and missing required fields.
+The allowlist starts empty. The plugin checks the entire document, including nested resources and references, before it creates resources or assigns properties. It rejects unexpected types, extra fields, and missing required fields.
 
-Trust the project settings, registered types, and callbacks. Enabling a field authorizes its getter and setter, including any side effects. For external data, choose fields whose setters can safely receive those values. JRes rejects scripts, scenes, shaders, GDExtensions, callables, signals, and RIDs as data. A document cannot register classes or choose a script to load.
+Trust the project settings, registered types, and callbacks. Enabling a field authorizes its getter and setter, including any side effects. For external data, choose fields whose setters can safely receive those values. The plugin rejects scripts, scenes, shaders, GDExtensions, callables, signals, and RIDs as data. A document cannot register classes or choose a script to load.
 
 Use Godot's native `load` and `preload` only for trusted project resources. Project file references resolve only to `.jres` files under `res://` and share the same validation rules and limits. Use `JRes.load` or `JRes.parse` for external data. Choose save locations in trusted application code. Do not let external data overwrite project scripts or settings. Files are plain text. Field filtering provides no encryption.
 
@@ -183,4 +183,4 @@ The runner uses temporary project copies and launches a fresh editor process for
 
 ## License and credits
 
-JRes is MIT licensed, copyright 2026 RickyYCheng. Its serialization code is adapted from Any-JSON 2.0.1, upstream commit `858ec3f`, with the original MIT notice for PhosXD and contributors.
+jres.godot is MIT licensed, copyright 2026 RickyYCheng. Its serialization code is adapted from Any-JSON 2.0.1, upstream commit `858ec3f`, with the original MIT notice for PhosXD and contributors.
