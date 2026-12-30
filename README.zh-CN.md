@@ -1,13 +1,29 @@
-# JRes
+<p align="center">
+  <img src=".github/banner.png" width="640" alt="JRes 让 Godot 资源以 JSON 保存。Inspector 中的资源和同一份数据的 JSON 表示。">
+</p>
 
-JRes 让 Godot 直接读写以 JSON 保存的强类型 Resource。新建、编辑和保存都在 Godot 编辑器内完成。一个资源只需要一份 `.jres` 源文件，可以配合 Godot 生成的 `.jres.uid` 移动和重命名。
+<h1 align="center">JRes</h1>
 
-使用 Godot 4.8 标准版。插件使用 GDScript，运行时无需 Vest、Autoload 或其他插件。
+JRes 为 Godot 提供**安全的资源加载和 JSON 序列化**。你可以在 Inspector 中编辑游戏数据，也可以用相同的资源类型读写**游戏存档**和 Mod 配置。JRes 只读写你明确授权的类型和字段。外部数据不能让 JRes 加载脚本或打开其他文件。
 
-## 安装与新建
+<p align="center">
+  <a href="#安装">安装</a> ·
+  <a href="#工程资源">工程资源</a> ·
+  <a href="#json-序列化">JSON 序列化</a> ·
+  <a href="#存档和-mod-配置">存档和 Mod 配置</a> ·
+  <a href="#安全性">安全性</a>
+</p>
 
-1. 将 `addons/jres` 复制到项目同名目录，在「项目设置 → 插件」启用 **JRes**。
-2. 创建一个可无参实例化的 Resource 脚本。编辑器登记自定义类型时使用 `class_name`，无需 `@tool`。
+## 安装
+
+需要 Godot 4.8 标准版。
+
+1. 在 **Godot Asset Library** 或 **Godot Asset Store** 搜索 **JRes** 并安装。也可以手动将 `addons/jres` 复制到项目的同名目录。
+2. 在「项目设置 → 插件」启用 **JRes**。
+
+## 工程资源
+
+创建一个可无参实例化的 Resource 脚本，使用 `class_name` 声明类型名，无需添加 `@tool`。
 
 ```gdscript
 class_name HitData
@@ -17,9 +33,11 @@ extends Resource
 @export var offset: Vector2 = Vector2.ZERO
 ```
 
-3. 打开「项目 → 工具 → JRes Allowlist…」，选择 `HitData`，勾选 `power`、`offset`，点击「Save to Project」。
-4. 在文件系统中新建资源并选择 `HitData`。默认扩展名为 `.jres`，仍可选择 `.tres` 或 `.res`。将文件保存为 `res://hit.jres`。
-5. 双击文件，在 Inspector 改值并保存。未登记字段仍按 Godot 自己的规则显示，但不会写入文件。
+1. 打开「项目 → 工具 → JRes Allowlist…」，选择 `HitData`，勾选 `power`、`offset`，点击「Save to Project」。
+2. 在文件系统中新建资源并选择 `HitData`。默认扩展名为 `.jres`，仍可选择 `.tres` 或 `.res`。将文件保存为 `res://hit.jres`。
+3. 双击文件，在 Inspector 改值并保存。只有勾选的字段会写入文件。
+
+可信的工程资源可以直接使用 Godot 的 `preload()` 或 `load()` 加载。
 
 ```gdscript
 const HIT := preload("res://hit.jres")
@@ -28,19 +46,29 @@ func read_hit() -> HitData:
 	return load("res://hit.jres") as HitData
 ```
 
-首次使用命令行运行新项目时，先让编辑器扫描一次项目。Godot 4.8 在加载主场景前注册自定义格式，场景脚本可以使用 `load` 和 `preload`。命令行 `--script` 指定的入口脚本解析得更早，入口脚本请在 `SceneTree._initialize()` 中使用 `load()`。
-
-白名单保存在 `project.godot` 的 `[jres]` 段。保存后，在 **Project Settings → General** 搜索 `jres`，选择 **Jres → Types** 可以看到原始字典。勾选界面和 `ProjectSettings.get_setting("jres/types", {})` 使用同一份设置。
+在 **Project Settings → General** 搜索 `jres`，选择 **Jres → Types** 即可查看保存的白名单。代码中可通过 `ProjectSettings.get_setting("jres/types", {})` 读取同一份设置。
 
 ### 原生资源
 
 使用 JRes 无需继承专用基类。以 `CircleShape2D` 为例，在白名单搜索该类型并勾选 `radius`。在文件系统中新建圆形，保存为 `circle.jres`，在 Inspector 改半径后保存。重新打开工程，`load("res://circle.jres") as CircleShape2D` 读回的是无附加脚本的原生资源。
 
-JRes 从 Godot 获取原生类型及其可存储属性。每种类型只需选择一次要持久化的字段，内部的 Any-JSON 处理器按属性声明自动转换。嵌套资源也要配置相应类型，例如使用 `GradientTexture1D` 的渐变时还要选择 `Gradient` 的字段。脚本继承原生资源时，可以同时选择继承的原生属性和脚本定义的属性。
+每种类型只需选择一次要保存的字段，JRes 会按 Godot 中声明的属性类型自动转换。嵌套资源也要配置相应类型，例如使用 `GradientTexture1D` 的渐变时还要选择 `Gradient` 的字段。脚本继承原生资源时，可以同时选择继承的原生属性和脚本定义的属性。
 
-## 存档和外部数据
+## JSON 序列化
 
-白名单保存在 `project.godot` 的 `jres/types`。初始为空，配置一次后 Inspector、存档、外部配置和直接转换默认共用。存档和外部文件只通过 FileAccess 读写。保存时，嵌套资源按获准字段一起写入文档。读取时不根据数据里的路径或 UID 打开其他文件。
+用 `JRes.stringify()` 把资源序列化为 JSON 文本。将文本和预期的资源类型传给 `JRes.parse()` 即可还原资源。整个过程都在内存中完成。
+
+```gdscript
+func copy_hit(hit: HitData) -> HitData:
+	var text := JRes.stringify(hit)
+	if text.is_empty():
+		return null
+	return JRes.parse(text, HitData) as HitData
+```
+
+## 存档和 Mod 配置
+
+使用 `JRes.save()` 和 `JRes.load()` 读写存档和外部 Mod 配置。由游戏指定文件和预期类型。各个入口默认使用同一份白名单。
 
 ```gdscript
 func save_hit(hit: HitData) -> Error:
@@ -54,6 +82,8 @@ func load_hit() -> HitData:
 	return hit
 ```
 
+嵌套资源中获准的字段会一同写入存档。读档时，JRes 不会根据存档中的引用打开其他文件。
+
 所有直接接口都可在最后传入 `profile` 和 `report`。省略配置或传入 `null` 时使用项目默认白名单，传入 `profile` 时只使用该份规则。读取时需由调用方提供预期的脚本类型或已登记的类型 ID。
 
 | 接口 | 成功结果 | 失败结果 |
@@ -65,7 +95,9 @@ func load_hit() -> HitData:
 | `JRes.save(resource, path)` | `OK` | Godot 错误码 |
 | `JRes.load(path, expected)` | Resource | `null` |
 
-`JRes.Report` 保存本次操作的 `error`、`path` 和 `message`。字段位置形如 `$.steps[2].power`。未传入报告时，转换错误输出到 Godot 的错误日志。文件接口使用 FileAccess，先完成转换并写入同目录临时文件，再替换目标。Windows 下替换前保留原文件，替换失败会尝试恢复。不提供断电事务保证。
+`JRes.Report` 保存本次操作的 `error`、`path` 和 `message`。字段位置形如 `$.steps[2].power`。未传入报告时，转换错误输出到 Godot 的错误日志。
+
+保存时，JRes 先将数据写入同目录的临时文件，再替换目标文件。替换期间会保留原文件，替换失败时会尝试恢复。突然断电时无法保证恢复。
 
 ### 为不同用途单独配置
 
@@ -102,7 +134,7 @@ JRes 先校验结构、授权、类型、引用和调用方提供的规则，再
 
 setter 可以截断、忽略输入或联动修改其他字段。加载后取得的是 Resource 最终保留的值，保存时读取当前属性。插件不会重放赋值或通过比较输入和输出判定成败。Godot 自己报告的属性错误仍由引擎处理。如果业务需要在构造对象前拒绝某些数据，应主动配置校验规则。
 
-- 已保存为独立文件的工程资源直接拖进 Inspector 的相应字段，保存父资源即可。由 Godot 管理 UID，移动文件时保留同名的 `.jres.uid`。JRes 调用 `ResourceUID.path_to_uid()` 取得引用，无需维护资源清单。
+- 将已有的 `.jres` 文件拖到 Inspector 中对应的字段，保存父资源即可。在 Godot 的文件系统面板中移动或重命名资源后，原来的引用仍然有效。
 - 保存父文件只写父文件。修改共享资源后，在 Inspector 的资源字段下拉菜单中选择「Save」即可单独保存该文件，当前仍停在父资源。选择「Edit」可以切换到共享资源。
 - 临时资源内嵌在所属文件里。数字 `$id` 和 `$ref` 保留重复、前向和循环引用，读回后仍指向同一个对象。
 - 支持自引用、父子互指、经过强类型数组和字典的循环、独立文件间的循环。Inspector 可能阻止手工创建循环。Godot 使用引用计数，无法自动释放相互持有的强引用。释放最后一个外部引用前，应先断开自己创建的强引用环。
@@ -119,7 +151,9 @@ setter 可以截断、忽略输入或联动修改其他字段。加载后取得�
 - 超出 JSON 双精度安全整数范围的数值和无类型槽位中的整数使用 `{"$i64":"整数的十进制文本"}`。业务字典中以 `$` 开头的键在文件里额外加一个 `$` 以区分格式标记。
 - 默认每次转换限制为 4 MiB、32 层、100000 项。可通过 `max_bytes`、`max_depth`、`max_items` 调整，上限分别为 16 MiB、64 层、500000 项。直接传入字典时字节预算按键和值的字符串内容计算，文本另计完整 UTF-8 大小。
 
-## 信任范围
+## 安全性
+
+白名单初始为空。JRes 在创建资源和赋值前检查整个文档，包括嵌套资源和引用。类型不符、出现额外字段或缺少必填字段时，加载会失败。
 
 项目代码、项目设置、类型实现及回调必须可信。授权字段意味着允许执行其 getter 和 setter，包括它们的副作用。处理外部数据时，只选择可以安全接收这些值的属性。JRes 禁止将脚本、场景、着色器、GDExtension、Callable、Signal 和 RID 作为数据还原。文档不能登记类型或指定要加载的脚本。
 
@@ -127,7 +161,9 @@ setter 可以截断、忽略输入或联动修改其他字段。加载后取得�
 
 ## 开发验证
 
-无界面运行 Vest
+从命令行运行新项目时，先让编辑器扫描一次工程。Godot 4.8 先解析 `--script` 指定的入口脚本，再注册自定义资源格式。请在入口脚本的 `SceneTree._initialize()` 中调用 `load()`，避免在脚本顶层调用 `preload()`。
+
+在仓库根目录运行无界面测试。
 
 ```sh
 godot --headless --import
@@ -147,4 +183,4 @@ godot --headless --script res://tools/verify.gd -- --with-editor
 
 ## 许可与来源
 
-JRes 使用 MIT 许可，版权归 RickyYCheng 所有。内部序列化基于 Any-JSON 2.0.1 上游提交 `858ec3f` 改进，保留 PhosXD 与贡献者的 MIT 许可。Vest 1.10.4 仅用于开发测试，取自原版提交 `480ad18`。
+JRes 使用 MIT 许可，版权归 RickyYCheng 所有。序列化基于 Any-JSON 2.0.1 上游提交 `858ec3f` 改进，保留 PhosXD 与贡献者的 MIT 许可。

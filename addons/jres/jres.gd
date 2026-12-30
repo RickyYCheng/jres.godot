@@ -1,4 +1,5 @@
 @tool
+@icon("res://addons/jres/icons/jres.svg")
 class_name JRes
 extends RefCounted
 

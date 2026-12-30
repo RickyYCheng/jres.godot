@@ -1,13 +1,29 @@
-# JRes
+<p align="center">
+  <img src=".github/banner.png" width="640" alt="JRes for Godot. Resource = JSON. A resource in the Inspector and its saved JSON data.">
+</p>
 
-JRes lets you create and edit typed Godot resources in the Inspector and keep them as UTF-8 JSON files with the `.jres` extension. Use the same resource classes and field list for project assets, save games, and mod data.
+<h1 align="center">JRes</h1>
 
-Requires Godot 4.8 Standard. The plugin uses GDScript and runs without an autoload, Vest, or any other plugin.
+JRes lets you **load Godot resources safely** and **serialize them as JSON**. Edit game data in the Inspector and use the same resource types for **save games** and mod settings. JRes reads and writes only the types and fields you allow. External data cannot tell JRes to load scripts or open other files.
 
-## Getting started
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#project-resources">Project resources</a> ·
+  <a href="#json-serialization">JSON serialization</a> ·
+  <a href="#save-games-and-mods">Save games and mods</a> ·
+  <a href="#security">Security</a>
+</p>
 
-1. Copy `addons/jres` into your project and enable **JRes** in **Project Settings → Plugins**.
-2. Define a resource with a global class name and a constructor that needs no arguments. The script can run without `@tool`.
+## Installation
+
+Requires Godot 4.8 Standard.
+
+1. Search for **JRes** in the **Godot Asset Library** or **Godot Asset Store** and install it. For a manual installation, copy `addons/jres` into your project.
+2. Enable **JRes** in **Project Settings → Plugins**.
+
+## Project resources
+
+Create a resource with a global class name and a constructor that needs no arguments. You can use a regular `Resource` script without `@tool`.
 
 ```gdscript
 class_name HitData
@@ -17,9 +33,11 @@ extends Resource
 @export var offset: Vector2 = Vector2.ZERO
 ```
 
-3. Open **Project → Tools → JRes Allowlist…**, select `HitData`, check `power` and `offset`, then click **Save to Project**.
-4. In the FileSystem dock, create a new `HitData` resource and save it as `res://hit.jres`. Registered types default to `.jres`. The usual `.tres` and `.res` options remain available.
-5. Double-click the file, change a value in the Inspector, and save it. Only checked fields go to disk. Other properties keep their usual Inspector behavior.
+1. Open **Project → Tools → JRes Allowlist…**, select `HitData`, check `power` and `offset`, then click **Save to Project**.
+2. In the FileSystem dock, create a new `HitData` resource and save it as `res://hit.jres`. Registered types default to `.jres`. The usual `.tres` and `.res` options remain available.
+3. Double-click the file, change a value in the Inspector, and save it. Only checked fields go to disk.
+
+Load trusted project files with Godot's usual `preload()` or `load()` calls.
 
 ```gdscript
 const HIT := preload("res://hit.jres")
@@ -28,19 +46,29 @@ func read_hit() -> HitData:
 	return load("res://hit.jres") as HitData
 ```
 
-Let the editor scan a fresh project once before running it from the command line. Godot 4.8 registers custom formats before loading the main scene. It parses the top-level `--script` entry earlier, so use `load()` in `SceneTree._initialize()` for that entry. Scene scripts can use both `load()` and `preload()`.
-
-The allowlist is stored in `project.godot` under `[jres]`. After saving it, search for `jres` in **Project Settings → General** and select **Jres → Types** to inspect the dictionary. The checkbox dialog and `ProjectSettings.get_setting("jres/types", {})` use that same setting.
+To inspect the saved allowlist, search for `jres` in **Project Settings → General** and select **Jres → Types**. In code, read the same setting with `ProjectSettings.get_setting("jres/types", {})`.
 
 ### Built-in resources
 
 JRes has no required base class. Search for **CircleShape2D** in the allowlist and check **radius**. Create a CircleShape2D in the FileSystem dock, save it as `circle.jres`, change its radius in the Inspector, and save again. After reopening, `load("res://circle.jres") as CircleShape2D` returns the built-in resource with no attached script.
 
-JRes discovers built-in types and their stored properties from Godot. Choose the fields to persist once per type. The internal Any-JSON handlers convert values using the declared property types. For a nested resource such as the gradient of a `GradientTexture1D`, also configure the fields of `Gradient`. A script that extends a built-in type can include both inherited and script-defined properties.
+Choose fields once per type. JRes converts their values using the types declared in Godot. For a nested resource such as the gradient of a `GradientTexture1D`, also configure the fields of `Gradient`. A script that extends a built-in type can include both inherited and script-defined properties.
 
-## Save games and external files
+## JSON serialization
 
-The same `jres/types` allowlist applies to every entry point. A new project allows no types until you configure them. The caller chooses the file and expected root type.
+Use `JRes.stringify()` to turn a resource into JSON text. Pass the expected resource type to `JRes.parse()` to restore it. Both calls work in memory.
+
+```gdscript
+func copy_hit(hit: HitData) -> HitData:
+	var text := JRes.stringify(hit)
+	if text.is_empty():
+		return null
+	return JRes.parse(text, HitData) as HitData
+```
+
+## Save games and mods
+
+Use `JRes.save()` and `JRes.load()` for save slots and external mod settings. Your game chooses the file and the expected type. The same allowlist applies to every entry point by default.
 
 ```gdscript
 func save_hit(hit: HitData) -> Error:
@@ -54,7 +82,7 @@ func load_hit() -> HitData:
 	return hit
 ```
 
-The direct API uses `FileAccess` for files. It never uses an external document's UID or path to open another resource. When saving a resource graph, these calls store the allowed values of nested resources in the document. No resource path or UID is needed.
+Each save includes the allowed fields of nested resources. Loading a save never follows references to other files.
 
 | Call | Success | Failure |
 | --- | --- | --- |
@@ -106,7 +134,7 @@ JRes validates the document, references, types, and explicit rules before constr
 
 Setters can clamp values, ignore writes, or update other fields. JRes assigns each field once and saves the values returned by the getters. For example, if a setter clamps 120 to 100, loading succeeds and the next save writes 100. Godot retains its own diagnostics.
 
-- **Project files.** Drag an existing `.jres` into a compatible Inspector field and save the parent. Godot supplies the UID. JRes uses `ResourceUID.path_to_uid()`, which returns the project path for a file without a UID. Keep the `.jres.uid` sidecar with the file. No per-file registration is required.
+- **Project files.** Drag a `.jres` file into a compatible Inspector field and save the parent. Godot keeps the link when you move or rename the file in the FileSystem dock.
 - **Shared files.** Saving the parent only writes the parent. In the Inspector, open the resource field's drop-down menu and choose **Save** to write that file while staying on the parent. Choose **Edit** to inspect the shared resource on its own.
 - **Embedded resources.** A resource without its own file is stored in its parent. Numeric `$id` and `$ref` markers preserve object identity across repeated and forward references.
 - **Cycles.** JRes can restore a resource pointing to itself or back to another resource, including through typed collections and between files. The Inspector can prevent you from creating a cycle interactively. Break any strong cycles you own before releasing the last outside reference. Godot's reference counting cannot reclaim a group that keeps itself alive.
@@ -123,7 +151,9 @@ For versioned data, set `profile.version` and register `migrate_from(previous, c
 - Integers outside the exact double-precision range and integers in untyped slots use a decimal string such as `{"$i64":"9223372036854775807"}`. Dictionary keys beginning with `$` gain an extra leading `$` on disk.
 - Each operation defaults to 4 MiB, 32 levels, and 100,000 items. The maximum values of `max_bytes`, `max_depth`, and `max_items` are 16 MiB, 64 levels, and 500,000 items. Text counts its full UTF-8 size. Direct dictionaries count the bytes of their string keys and values.
 
-## Trust boundaries
+## Security
+
+The allowlist starts empty. JRes checks the entire document, including nested resources and references, before it creates resources or assigns properties. It rejects unexpected types, extra fields, and missing required fields.
 
 Trust the project settings, registered types, and callbacks. Enabling a field authorizes its getter and setter, including any side effects. For external data, choose fields whose setters can safely receive those values. JRes rejects scripts, scenes, shaders, GDExtensions, callables, signals, and RIDs as data. A document cannot register classes or choose a script to load.
 
@@ -131,7 +161,9 @@ Use Godot's native `load` and `preload` only for trusted project resources. Proj
 
 ## Testing
 
-Run the Vest suite from the repository root.
+For command-line use, let the editor scan the project once. Godot 4.8 parses a `--script` entry before registering custom resource formats. In that entry script, call `load()` from `SceneTree._initialize()` instead of using a top-level `preload()`.
+
+Run the tests from the repository root.
 
 ```sh
 godot --headless --import
@@ -151,4 +183,4 @@ The runner uses temporary project copies and launches a fresh editor process for
 
 ## License and credits
 
-JRes is MIT licensed, copyright 2026 RickyYCheng. Its private serialization code is adapted from Any-JSON 2.0.1, upstream commit `858ec3f`, with the original MIT notice for PhosXD and contributors. The development suite uses unmodified Vest 1.10.4 from commit `480ad18`.
+JRes is MIT licensed, copyright 2026 RickyYCheng. Its serialization code is adapted from Any-JSON 2.0.1, upstream commit `858ec3f`, with the original MIT notice for PhosXD and contributors.

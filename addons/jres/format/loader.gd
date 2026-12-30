@@ -1,4 +1,5 @@
 @tool
+@icon("res://addons/jres/icons/jres_format_loader.svg")
 class_name JResFormatLoader
 extends ResourceFormatLoader
 
