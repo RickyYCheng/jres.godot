@@ -59,7 +59,7 @@ func _refresh() -> void:
 	var parents := Settings.script_parents()
 	for type: String in _paths:
 		var base := Settings.base_type(type, parents)
-		if Profile.Field.data_class(base) and not settings.has(type):
+		if Profile._instantiable_base(base) and not settings.has(type):
 			choices.append(type)
 	for type: String in ClassDB.get_inheriters_from_class("Resource"):
 		if not settings.has(type) and Profile._native_type(type) and not Profile._properties(type).is_empty():
@@ -90,22 +90,58 @@ func _select(index: int) -> void:
 	_remove.disabled = not settings.has(name)
 	_fields.clear()
 	var root := _fields.create_item()
-	var choices: Array = []
-	if Profile._native_type(name):
-		choices = Profile._properties(name).keys()
-	elif _paths.has(name):
-		var source := ResourceLoader.load(_paths[name], "GDScript") as GDScript
-		if Profile._script_type(source):
-			choices = Profile._properties(source.get_instance_base_type(), source).keys()
-	for field: String in choices:
-		var item := _fields.create_item(root)
-		item.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
-		item.set_editable(0, true)
-		item.set_text(0, field)
-		item.set_checked(0, field in settings.get(name, []))
+	var groups := _field_groups(name)
+	var editor_theme := EditorInterface.get_editor_theme()
+	for type: String in groups:
+		var section := _fields.create_item(root)
+		section.set_text(0, type)
+		section.set_selectable(0, false)
+		section.set_custom_font(0, editor_theme.get_font("bold", "EditorFonts"))
+		section.set_custom_bg_color(0, editor_theme.get_color("dark_color_1", "Editor"))
+		var icon := type if editor_theme.has_icon(type, "EditorIcons") else "Object"
+		section.set_icon(0, editor_theme.get_icon(icon, "EditorIcons"))
+		for field: String in groups[type]:
+			var item := _fields.create_item(section)
+			item.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
+			item.set_editable(0, true)
+			item.set_text(0, field)
+			item.set_checked(0, field in settings.get(name, []))
+	get_ok_button().disabled = groups.is_empty()
 	_note.text = "JRes reads and writes only checked fields. Plan a migration before changing fields in existing files."
-	if choices.is_empty():
+	if groups.is_empty():
 		_note.text = "No eligible fields. Choose a Resource type with stored fields and a constructor that needs no arguments."
+
+
+func _field_groups(type: String) -> Dictionary:
+	var base := StringName(type)
+	var source: GDScript
+	if _paths.has(type):
+		source = ResourceLoader.load(_paths[type], "GDScript") as GDScript
+		if not Profile._script_type(source):
+			return {}
+		base = source.get_instance_base_type()
+	elif not Profile._native_type(base):
+		return {}
+	var fields := Profile._properties(base, source)
+	var groups := {}
+	# Script categories identify the declaring class without constructing an instance.
+	if source != null:
+		var current: Script = source
+		var declaring_type := type
+		for prop in source.get_script_property_list():
+			if prop.usage & PROPERTY_USAGE_CATEGORY and current != null and prop.hint_string == current.resource_path:
+				declaring_type = String(current.get_global_name())
+				if declaring_type.is_empty():
+					declaring_type = current.resource_path.get_file()
+				current = current.get_base_script()
+			elif prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and fields.has(prop.name):
+				groups.get_or_add(declaring_type, []).append(prop.name)
+	while base != &"Resource":
+		for prop in ClassDB.class_get_property_list(base, true):
+			if fields.has(prop.name):
+				groups.get_or_add(String(base), []).append(prop.name)
+		base = ClassDB.get_parent_class(base)
+	return groups
 
 
 func _apply(remove: bool) -> void:
@@ -117,9 +153,10 @@ func _apply(remove: bool) -> void:
 		settings.erase(name)
 	else:
 		var allowed := PackedStringArray()
-		for item in _fields.get_root().get_children():
-			if item.is_checked(0):
-				allowed.append(item.get_text(0))
+		for section in _fields.get_root().get_children():
+			for item in section.get_children():
+				if item.is_checked(0):
+					allowed.append(item.get_text(0))
 		if allowed.is_empty():
 			_note.text = "Select at least one field or click Remove."
 			return

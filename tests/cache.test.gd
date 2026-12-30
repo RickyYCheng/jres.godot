@@ -89,3 +89,57 @@ func test_direct_api_saves_allowed_fields_without_file_access_by_reference() -> 
 		expect_not_empty(encoded)
 		expect_false(encoded.contains("res://"))
 	expect_equal(DirAccess.remove_absolute(path), OK)
+
+
+func test_parent_save_does_not_open_or_cache_an_independent_file() -> void:
+	var prefix := "res://.godot/independent-%d" % Time.get_ticks_usec()
+	var parent_path := prefix + "-parent.jres"
+	var child_path := prefix + "-child.jres"
+	expect_equal(ResourceSaver.save(F.hit(33), child_path), OK)
+	var child := ResourceLoader.load(child_path, "", ResourceLoader.CACHE_MODE_IGNORE) as JResHit
+	expect_not_null(child)
+	if child:
+		expect_false(ResourceLoader.has_cached(child_path))
+		expect_equal(DirAccess.remove_absolute(child_path), OK)
+		var parent := F.combo(child)
+		expect_equal(ResourceSaver.save(parent, parent_path), OK)
+		var data := JSON.parse_string(FileAccess.get_file_as_string(parent_path)) as Dictionary
+		expect_equal(data.shared_hit, {"$ref": ResourceUID.path_to_uid(child_path)})
+		expect_false(FileAccess.file_exists(child_path))
+		expect_false(ResourceLoader.has_cached(child_path))
+		expect_equal(ResourceSaver.save(F.hit(68), child_path), OK)
+		var loaded := ResourceLoader.load(parent_path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as JResCombo
+		expect_not_null(loaded)
+		if loaded:
+			expect_equal(loaded.shared_hit.power, 68)
+		expect_equal(DirAccess.remove_absolute(parent_path), OK)
+	expect_equal(DirAccess.remove_absolute(child_path), OK)
+
+
+func test_bundle_flag_embeds_current_values_and_retains_aliases() -> void:
+	var prefix := "res://.godot/bundle-%d" % Time.get_ticks_usec()
+	var parent_path := prefix + "-parent.jres"
+	var child_path := prefix + "-child.jres"
+	expect_equal(ResourceSaver.save(F.hit(20), child_path), OK)
+	var child := ResourceLoader.load(child_path) as JResHit
+	expect_not_null(child)
+	if child:
+		var parent := F.combo(child)
+		parent.steps.append(child)
+		child.power = 76
+		expect_equal(ResourceSaver.save(parent, parent_path, ResourceSaver.FLAG_BUNDLE_RESOURCES), OK)
+		var data := JSON.parse_string(FileAccess.get_file_as_string(parent_path)) as Dictionary
+		expect_equal(data.shared_hit.get("power"), 76)
+		expect_false(data.shared_hit.has("$ref"))
+		expect_equal(data.steps.back(), {"$ref": data.shared_hit.get("$id")})
+		expect_equal(child.resource_path, child_path)
+		expect_equal(JRes.load(child_path, JResHit).get("power"), 20)
+		expect_equal(DirAccess.remove_absolute(child_path), OK)
+		var loaded := ResourceLoader.load(parent_path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as JResCombo
+		expect_not_null(loaded)
+		if loaded:
+			expect_equal(loaded.shared_hit.power, 76)
+			expect_empty(loaded.shared_hit.resource_path)
+			expect_true(is_same(loaded.steps.back(), loaded.shared_hit))
+			expect_false(is_same(child, loaded.shared_hit))
+		expect_equal(DirAccess.remove_absolute(parent_path), OK)

@@ -52,7 +52,15 @@ func read_hit() -> HitData:
 
 原生资源可以直接使用，无需继承专用基类。以 `CircleShape2D` 为例，在白名单搜索该类型并勾选 `radius`。在文件系统中新建圆形，保存为 `circle.jres`，在 Inspector 改半径后保存。重新打开工程，`load("res://circle.jres") as CircleShape2D` 读回的是无附加脚本的原生资源。
 
-每种类型只需选择一次要保存的字段，插件会按 Godot 中声明的属性类型自动转换。嵌套资源也要配置相应类型，例如使用 `GradientTexture1D` 的渐变时还要选择 `Gradient` 的字段。脚本继承原生资源时，可以同时选择继承的原生属性和脚本定义的属性。
+每种类型只需选择一次要保存的字段。嵌套资源也要配置相应类型，例如使用 `GradientTexture1D` 的渐变时还要选择 `Gradient` 的字段。
+
+### 继承
+
+在「JRes Allowlist…」中选择具体类。字段按声明它们的类分组，从当前类依次列到父类。勾选要保存的字段后，**Project Settings → General → Jres → Types** 会将它们统一保存在当前类名下。每个子类单独授权。
+
+Inspector 的显示由 Godot 决定。父类的 `@export` 字段即使未勾选也仍然可见。`@export_storage` 字段可以勾选保存，仍然不在 Inspector 显示。
+
+字段、数组和字典都可以声明为抽象基类。例如 `Array[Shape2D]` 里存了圆形和矩形，只需分别登记 `CircleShape2D` 和 `RectangleShape2D` 及其字段，无需登记抽象的 `Shape2D`。脚本中的 `@abstract` 基类同理。
 
 ## JSON 序列化
 
@@ -135,7 +143,8 @@ func read_mod(text: String) -> HitData:
 setter 可以截断、忽略输入或联动修改其他字段。加载后取得的是 Resource 最终保留的值，保存时读取当前属性。插件不会重放赋值或通过比较输入和输出判定成败。Godot 自己报告的属性错误仍由引擎处理。如果业务需要在构造对象前拒绝某些数据，应主动配置校验规则。
 
 - 将已有的 `.jres` 文件拖到 Inspector 中对应的字段，保存父资源即可。在 Godot 的文件系统面板中移动或重命名资源后，原来的引用仍然有效。
-- 保存父文件只写父文件。修改共享资源后，在 Inspector 的资源字段下拉菜单中选择「Save」即可单独保存该文件，当前仍停在父资源。选择「Edit」可以切换到共享资源。
+- 保存父资源时只记录独立资源的引用，不读取或改写被引用的文件。修改共享资源后，在 Inspector 的资源字段下拉菜单中选择「Save」即可单独保存该文件，当前仍停在父资源。选择「Edit」可以切换到共享资源。
+- 调用 `ResourceSaver.save()` 时传入 `ResourceSaver.FLAG_BUNDLE_RESOURCES`，可以把引用资源的当前值内嵌在父文件中。原来的独立文件保持不变。
 - 临时资源内嵌在所属文件里。数字 `$id` 和 `$ref` 保留重复、前向和循环引用，读回后仍指向同一个对象。
 - 支持自引用、父子互指、经过强类型数组和字典的循环、独立文件间的循环。Inspector 可能阻止手工创建循环。Godot 使用引用计数，无法自动释放相互持有的强引用。释放最后一个外部引用前，应先断开自己创建的强引用环。
 

@@ -7,19 +7,12 @@ const Profile := preload("../profile.gd")
 const Report := preload("../report.gd")
 
 
-static func encode(resource: Resource, profile: Profile, report: Report, file: String = "") -> Dictionary:
-	var data := A2J.new(Document.new(profile, report)).to_json(resource, file)
-	if report.error != OK:
-		return {}
-	# Apply the same structural, reference and application rules in both directions.
-	var doc := Document.new(profile, report)
-	if not doc.plain(data) or not A2J.new(doc).check(data, profile._definition(resource), file):
-		return {}
-	return data
+static func encode(resource: Resource, profile: Profile, report: Report, link_files := false) -> Dictionary:
+	return A2J.new(Document.new(profile, report)).to_json(resource, link_files)
 
 
-static func stringify(resource: Resource, profile: Profile, report: Report, file: String = "") -> String:
-	var data := encode(resource, profile, report, file)
+static func stringify(resource: Resource, profile: Profile, report: Report, link_files := false) -> String:
+	var data := encode(resource, profile, report, link_files)
 	if report.error != OK:
 		return ""
 	var text := JSON.stringify(data, "\t", false, true) + "\n"

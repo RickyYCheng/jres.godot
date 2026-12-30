@@ -7,7 +7,6 @@ const Storage := preload("../../storage.gd")
 
 func _init() -> void:
 	init_data = {
-		'ids_to_objects': {},
 		'object_ids': {},
 		'encoded_objects': {},
 	}
@@ -26,7 +25,6 @@ func to_json(object: Variant, ruleset: Dictionary) -> Variant:
 		return null
 
 	# A repeated object, including a reference to the root, has a local ID.
-	var ids_to_objects: Dictionary = context._process_data.ids_to_objects
 	var object_ids: Dictionary = context._process_data.object_ids
 	var encoded: Dictionary = context._process_data.encoded_objects
 	if object_ids.has(object):
@@ -45,8 +43,7 @@ func to_json(object: Variant, ruleset: Dictionary) -> Variant:
 			return _make_reference(String(name))
 
 	# Register before recursion, as in Any-JSON. Assign an on-disk ID only when used.
-	var id := ids_to_objects.size() + 1
-	ids_to_objects.set(id, object)
+	var id := object_ids.size() + 1
 	object_ids.set(object, id)
 	var result := {"$type": String(definition.id)}
 	encoded.set(id, result)
@@ -126,6 +123,10 @@ func resolve_references(context: Graph, record: Graph.Record) -> void:
 	for property in record.fields:
 		var field := record.definition.fields[property]
 		var value: Variant = _resolve_reference(record.fields[property], field, context)
+		if field.kind == TYPE_ARRAY:
+			value = Util.type_array(value, record.instance.get(property))
+		elif field.kind == TYPE_DICTIONARY:
+			value = Util.type_dictionary(value, record.instance.get(property))
 		record.instance.set(property, value)
 
 
@@ -136,12 +137,10 @@ func _resolve_reference(value: Variant, field: Field, context: Graph) -> Variant
 		if field.element.kind == TYPE_OBJECT:
 			for i in value.size():
 				value[i] = _resolve_reference(value[i], field.element, context)
-		return Util.type_array(value, field, context._profile)
 	if field.kind == TYPE_DICTIONARY:
 		if field.element.kind == TYPE_OBJECT:
 			for key: Variant in value:
 				value[key] = _resolve_reference(value[key], field.element, context)
-		return Util.type_dictionary(value, field, context._profile)
 	return value
 
 

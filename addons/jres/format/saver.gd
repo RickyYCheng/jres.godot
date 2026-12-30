@@ -36,12 +36,13 @@ func _recognize_path(_resource: Resource, path: String) -> bool:
 	return Storage.project_path(ProjectSettings.localize_path(path))
 
 
-func _save(resource: Resource, path: String, _flags: int) -> Error:
+func _save(resource: Resource, path: String, flags: int) -> Error:
 	path = ProjectSettings.localize_path(path)
 	if not Storage.project_path(path):
 		return ERR_UNAUTHORIZED
 	var report := Report.new()
-	var text := Codec.stringify(resource, Settings.profile(), report, path)
+	var link_files := (flags & ResourceSaver.FLAG_BUNDLE_RESOURCES) == 0
+	var text := Codec.stringify(resource, Settings.profile(), report, link_files)
 	if report.error == OK:
 		Storage.write(path, text, report)
 	if report.error != OK:

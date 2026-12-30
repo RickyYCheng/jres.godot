@@ -52,7 +52,15 @@ To inspect the saved allowlist, search for `jres` in **Project Settings → Gene
 
 You can use built-in resources without a custom base class. Search for **CircleShape2D** in the allowlist and check **radius**. Create a CircleShape2D in the FileSystem dock, save it as `circle.jres`, change its radius in the Inspector, and save again. After reopening, `load("res://circle.jres") as CircleShape2D` returns the built-in resource with no attached script.
 
-Choose fields once per type. The plugin converts their values using the types declared in Godot. For a nested resource such as the gradient of a `GradientTexture1D`, also configure the fields of `Gradient`. A script that extends a built-in type can include both inherited and script-defined properties.
+Choose fields once per type. For a nested resource such as the gradient of a `GradientTexture1D`, also configure the fields of `Gradient`.
+
+### Inheritance
+
+Select a concrete class in **JRes Allowlist…**. Fields are grouped by the class that declares them, starting with the selected class and continuing up the inheritance chain. Check the fields you want to save. **Project Settings → General → Jres → Types** stores them together under the selected class. Each subclass has its own permissions.
+
+Godot controls Inspector visibility. An inherited `@export` field stays visible even when unchecked. An `@export_storage` field can be saved without appearing in the Inspector.
+
+Fields, arrays, and dictionaries can use an abstract base type. For example, an `Array[Shape2D]` can hold registered circles and rectangles. Register `CircleShape2D` and `RectangleShape2D` with their own fields. The abstract `Shape2D` needs no entry. The same applies to `@abstract` scripts.
 
 ## JSON serialization
 
@@ -135,7 +143,8 @@ The plugin validates the document, references, types, and explicit rules before 
 Setters can clamp values, ignore writes, or update other fields. The plugin assigns each field once and saves the values returned by the getters. For example, if a setter clamps 120 to 100, loading succeeds and the next save writes 100. Godot retains its own diagnostics.
 
 - **Project files.** Drag a `.jres` file into a compatible Inspector field and save the parent. Godot keeps the link when you move or rename the file in the FileSystem dock.
-- **Shared files.** Saving the parent only writes the parent. In the Inspector, open the resource field's drop-down menu and choose **Save** to write that file while staying on the parent. Choose **Edit** to inspect the shared resource on its own.
+- **Shared files.** Saving the parent stores a reference without reading or rewriting the shared file. In the Inspector, open the resource field's drop-down menu and choose **Save** to write that file while staying on the parent. Choose **Edit** to inspect the shared resource on its own.
+- **Bundled files.** Pass `ResourceSaver.FLAG_BUNDLE_RESOURCES` to `ResourceSaver.save()` to embed the current values of linked resources. The original files stay separate and unchanged.
 - **Embedded resources.** A resource without its own file is stored in its parent. Numeric `$id` and `$ref` markers preserve object identity across repeated and forward references.
 - **Cycles.** The plugin can restore a resource pointing to itself or back to another resource, including through typed collections and between files. The Inspector can prevent you from creating a cycle interactively. Break any strong cycles you own before releasing the last outside reference. Godot's reference counting cannot reclaim a group that keeps itself alive.
 

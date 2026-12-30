@@ -8,6 +8,8 @@ const Profile := preload("../profile.gd")
 const Report := preload("../report.gd")
 const Storage := preload("../storage.gd")
 
+enum FileLinks { NONE, WRITE, READ }
+
 # Indices keep even malformed cyclic inputs from creating reference-counted cycles.
 class Link:
 	var index := -1
@@ -38,7 +40,7 @@ var _document: Document
 var _profile: Profile
 var _report: Report
 var _mode: int
-var _project := false
+var _file_links := FileLinks.NONE
 var _records: Array[Record] = []
 var _files: Dictionary[String, int] = {}
 var _order: Array[int] = []
@@ -63,7 +65,7 @@ func check(data: Variant, expected: Profile.Definition, file: String = "") -> bo
 	if not file.is_empty():
 		if not Storage.project_path(file):
 			return _report.fail("$", "Invalid project resource path.")
-		_project = true
+		_file_links = FileLinks.READ
 		_files[file] = 0
 	if _root(data, "$", 0) < 0:
 		return false
@@ -147,12 +149,6 @@ func _visit(index: int, depth: int) -> bool:
 			return false
 	record.state = 2
 	_order.append(index)
-	return true
-
-
-func _known(field: Field, path: String) -> bool:
-	if field.kind == TYPE_OBJECT and not ClassDB.class_exists(field.target) and _profile._script_for(field.target) == null:
-		return _report.fail(path, "Unregistered container member type.")
 	return true
 
 

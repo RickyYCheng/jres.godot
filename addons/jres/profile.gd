@@ -32,15 +32,14 @@ class Definition:
 		return value.get_script() == null and value.get_class() == base
 
 	func accepts(target: StringName) -> bool:
-		return ClassDB.is_parent_class(base, target) or script_for(target) != null
-
-	func script_for(target: StringName) -> Script:
+		if ClassDB.is_parent_class(base, target):
+			return true
 		var current := source
 		while current != null:
 			if current.get_global_name() == target:
-				return current
+				return true
 			current = current.get_base_script()
-		return null
+		return false
 
 	func create() -> Resource:
 		if source != null:
@@ -73,7 +72,7 @@ func allow_type(source: Script, fields: Array, id: StringName = &"") -> bool:
 
 
 static func _script_type(source: Script) -> bool:
-	if not source is GDScript or source.is_abstract() or not Field.data_class(source.get_instance_base_type()):
+	if not source is GDScript or source.is_abstract() or not _instantiable_base(source.get_instance_base_type()):
 		return false
 	# Godot calls the nearest _init. The method list starts with the derived class.
 	for item in source.get_script_method_list():
@@ -82,10 +81,12 @@ static func _script_type(source: Script) -> bool:
 	return true
 
 
+static func _instantiable_base(type: StringName) -> bool:
+	return Field.data_class(type) and ClassDB.can_instantiate(type)
+
+
 static func _native_type(type: StringName) -> bool:
-	return (type != &"" and type != &"Resource" and Field.data_class(type)
-			and ClassDB.class_get_api_type(type) == ClassDB.API_CORE
-			and ClassDB.is_class_enabled(type) and ClassDB.can_instantiate(type))
+	return type != &"Resource" and _instantiable_base(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE
 
 
 static func _properties(base: StringName, source: Script = null) -> Dictionary[String, Field]:
@@ -192,12 +193,4 @@ func _expected(expected: Variant) -> Definition:
 		return _find_script(expected)
 	if typeof(expected) in [TYPE_STRING, TYPE_STRING_NAME]:
 		return _types.get(expected)
-	return null
-
-
-func _script_for(target: StringName) -> Script:
-	for item: Definition in _types.values():
-		var script := item.script_for(target)
-		if script != null:
-			return script
 	return null

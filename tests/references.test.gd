@@ -126,6 +126,16 @@ func test_two_disk_files_referencing_each_other_load_from_either_end() -> void:
 		a.child = b
 		a.items = [b, null]
 		expect_equal(ResourceSaver.save(a), OK)
+		var bundle := _file("bundled-cycle")
+		expect_equal(ResourceSaver.save(a, bundle, ResourceSaver.FLAG_BUNDLE_RESOURCES), OK)
+		var packed := ResourceLoader.load(bundle, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as JResTestItem
+		expect_not_null(packed)
+		if packed:
+			expect_empty(packed.child.resource_path)
+			expect_true(is_same(packed.child, packed.items[0]))
+			expect_true(is_same(packed, packed.child.child))
+			packed.child.child = null
+		expect_equal(DirAccess.remove_absolute(bundle), OK)
 		a.child = null
 		a.items.clear()
 		b.child = null

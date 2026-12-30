@@ -64,16 +64,21 @@ func _init(document: Document, mode: int = ResourceLoader.CACHE_MODE_REUSE) -> v
 		_process_data.merge(handler.init_data.duplicate(true))
 
 
-func to_json(value: Resource, file: String) -> Dictionary:
+func to_json(value: Resource, link_files: bool) -> Dictionary:
 	if value == null or not _profile.is_valid():
 		_report.fail("$", "Invalid resource or allowlist.")
 		return {}
-	_project = not file.is_empty()
+	if link_files:
+		_file_links = FileLinks.WRITE
 	var result: Variant = _to_json(value, null, "$", 0)
 	if _report.error != OK or not result is Dictionary:
 		return {}
 	var data := {"$version": Document.FORMAT, "$schema": _profile.version}
 	data.merge(result)
+	# Validate the final document once local IDs have been assigned.
+	_document = Document.new(_profile, _report)
+	if not _document.plain(data) or not check(data, _profile._definition(value)):
+		return {}
 	return data
 
 
@@ -103,7 +108,7 @@ func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant
 		return null
 	handler.location = path
 	var ruleset := {"context": self, "field": field, "path": path, "depth": depth,
-			"automatic_resource_references": _project, "property_reference_values": _profile._objects}
+			"automatic_resource_references": _file_links == FileLinks.WRITE, "property_reference_values": _profile._objects}
 	var result: Variant = handler.to_json(value, ruleset)
 	if _report.error != OK or kind in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
 		return result

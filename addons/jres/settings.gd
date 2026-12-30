@@ -8,7 +8,8 @@ const TYPES := "jres/types"
 static func class_paths() -> Dictionary:
 	var classes := {}
 	for entry in ProjectSettings.get_global_class_list():
-		if entry.language == &"GDScript" and entry.path.begins_with("res://") and entry.path.ends_with(".gd"):
+		if (entry.language == &"GDScript" and not entry.is_abstract
+				and entry.path.begins_with("res://") and entry.path.ends_with(".gd")):
 			classes[String(entry["class"])] = String(entry.path)
 	return classes
 

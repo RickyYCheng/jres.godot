@@ -51,6 +51,10 @@ func _run() -> void:
 		await _native()
 	elif _mode == "native-reopen":
 		await _native_reopen()
+	elif _mode == "inheritance":
+		await _inheritance()
+	elif _mode == "inheritance-reopen":
+		await _inheritance_reopen()
 	else:
 		_check(false, "unknown editor case")
 	print("JRES_EDITOR ", _mode, " ", "FAILED" if _failed else "PASSED")
@@ -370,20 +374,21 @@ func _verify_links() -> void:
 	await _capture("beta")
 
 
-func _configure() -> void:
-	var found := false
+func _project_menu(label: String, window_type: String) -> Window:
 	for menu: PopupMenu in get_tree().root.find_children("*", "PopupMenu", true, false):
 		for index in menu.item_count:
-			if menu.get_item_text(index) == "JRes Allowlist…":
-				menu.index_pressed.emit(index)
-				found = true
-				break
-		if found:
-			break
-	if not _check(found, "Project Tools menu entry"):
-		return
-	await _frames()
-	var dialog := _window("ConfirmationDialog") as ConfirmationDialog
+			if menu.get_item_text(index).begins_with(label):
+				if window_type == "ProjectSettingsEditor":
+					menu.id_pressed.emit(menu.get_item_id(index))
+				else:
+					menu.index_pressed.emit(index)
+				await _frames(6)
+				return _window(window_type)
+	return null
+
+
+func _configure() -> void:
+	var dialog := await _project_menu("JRes Allowlist…", "ConfirmationDialog") as ConfirmationDialog
 	if not _check(dialog != null, "allowlist dialog"):
 		return
 	_check(dialog.title == "JRes Allowlist", "English allowlist title")
@@ -400,9 +405,10 @@ func _configure() -> void:
 	await _frames()
 	var tree := dialog.find_children("*", "Tree", true, false)[0] as Tree
 	var checked := 0
-	for field in tree.get_root().get_children():
-		if field.is_checked(0):
-			checked += 1
+	for section in tree.get_root().get_children():
+		for field in section.get_children():
+			if field.is_checked(0):
+				checked += 1
 	_check(checked == 7, "seven approved combo fields")
 	await _capture("allowlist", dialog)
 	var search := dialog.find_children("*", "LineEdit", true, false)[0] as LineEdit
@@ -411,9 +417,13 @@ func _configure() -> void:
 	await _frames()
 	if not _check(selector.item_count == 1 and selector.get_item_text(0) == "CircleShape2D", "filter native types by name"):
 		return
-	for item in tree.get_root().get_children():
-		if item.get_text(0) == "radius":
-			item.set_checked(0, true)
+	var groups: Array[String] = []
+	for section in tree.get_root().get_children():
+		groups.append(section.get_text(0))
+		for item in section.get_children():
+			if item.get_text(0) == "radius":
+				item.set_checked(0, true)
+	_check(groups == ["CircleShape2D", "Shape2D"], "native fields grouped by declaring class")
 	await _capture("circle", dialog)
 	dialog.get_ok_button().pressed.emit()
 	await _frames(3)
@@ -444,3 +454,103 @@ func _native_reopen() -> void:
 	_check(ResourceLoader.get_resource_type(circle.resource_path) == "CircleShape2D", "native type metadata")
 	_check(_row(_ui, "radius") != null, "built-in Inspector row")
 	await _capture("circle")
+
+
+func _inheritance() -> void:
+	var dialog := await _project_menu("JRes Allowlist…", "ConfirmationDialog") as ConfirmationDialog
+	if not _check(dialog != null, "allowlist dialog"):
+		return
+	var selector := dialog.find_children("*", "OptionButton", true, false)[0] as OptionButton
+	var index := -1
+	for i in selector.item_count:
+		var type := selector.get_item_text(i)
+		if type in ["Shape2D", "JResTestEffectBase", "JResTestScaledEffect"]:
+			_check(false, "abstract type offered as a concrete type: " + type)
+		if type == "JResTestPulse":
+			index = i
+	if not _check(index >= 0, "concrete subclass selectable"):
+		return
+	selector.select(index)
+	selector.item_selected.emit(index)
+	var tree := dialog.find_children("*", "Tree", true, false)[0] as Tree
+	var groups := {}
+	for section in tree.get_root().get_children():
+		var fields: Array[String] = []
+		for item in section.get_children():
+			fields.append(item.get_text(0))
+			item.set_checked(0, item.get_text(0) != "preview_label")
+		groups[section.get_text(0)] = fields
+	_check(groups.keys() == ["JResTestPulse", "JResTestScaledEffect", "JResTestEffectBase"], "derived class first")
+	_check(groups == {"JResTestPulse": ["pulses"], "JResTestScaledEffect": ["factor"],
+			"JResTestEffectBase": ["base_value", "preview_label", "stored_code"]}, "group fields by declaring class")
+	await _capture("fields", dialog)
+	dialog.get_ok_button().pressed.emit()
+	await _frames(4)
+	if not _check(not dialog.visible, "save inherited field selection"):
+		return
+	var settings: Dictionary = ProjectSettings.get_setting("jres/types")
+	_check(not settings.has("JResTestEffectBase") and not settings.has("JResTestScaledEffect"), "no abstract entries")
+	_check(Array(settings.get("JResTestPulse", [])) == ["pulses", "factor", "base_value", "stored_code"],
+			"Project Settings store selected inherited fields on concrete class")
+	await _create("JResTestPulse", "pulse", "base_value", 47)
+	var data := JSON.parse_string(FileAccess.get_file_as_string("res://pulse.jres")) as Dictionary
+	_check(data.has("stored_code") and not data.has("preview_label"), "only selected inherited fields saved")
+
+
+func _inheritance_reopen() -> void:
+	if not await _open("res://pulse.jres"):
+		return
+	var pulse := _ui.get_edited_object() as Resource
+	_check(pulse.get("base_value") == 47, "inherited edit survives restart")
+	for field: String in ["base_value", "preview_label", "factor", "pulses"]:
+		_check(_row(_ui, field) != null, "inherited Inspector property " + field)
+	_check(_row(_ui, "stored_code") == null, "storage-only field stays hidden")
+	await _capture("inspector")
+	var dialog := await _project_menu("Project Settings", "ProjectSettingsEditor")
+	if not _check(dialog != null, "Project Settings dialog"):
+		return
+	for edit: LineEdit in dialog.find_children("*", "LineEdit", true, false):
+		if edit.placeholder_text == "Filter Settings" and edit.is_visible_in_tree():
+			edit.text = "jres"
+			edit.text_changed.emit(edit.text)
+			break
+	await _frames(6)
+	for tree: Tree in dialog.find_children("*", "Tree", true, false):
+		if not tree.is_visible_in_tree():
+			continue
+		var item := tree.get_root()
+		while item != null:
+			if item.get_metadata(0) == "jres":
+				item.select(0)
+				break
+			item = item.get_next_in_tree()
+	await _frames(5)
+	var row := _row(dialog, "types")
+	if not _check(row != null, "General / Jres / Types visible"):
+		return
+	await _unfold(row)
+	var types: Dictionary = ProjectSettings.get_setting("jres/types")
+	var index := types.keys().find("JResTestPulse")
+	var key := _row(row, "keys/%d" % index)
+	var entry := _row(row, "indices/%d" % index)
+	if _check(key != null and entry != null and key.get_edited_object().get(key.get_edited_property()) == "JResTestPulse",
+			"concrete class listed in the Project Settings dictionary"):
+		await _unfold(entry)
+		var fields: Array[String] = []
+		for i in types.JResTestPulse.size():
+			var field := _row(entry, "indices/%d" % i)
+			if field != null:
+				fields.append(field.get_edited_object().get(field.get_edited_property()))
+		_check(fields == ["pulses", "factor", "base_value", "stored_code"], "inherited fields in Project Settings")
+	await _capture("project-settings", dialog)
+	dialog.hide()
+
+
+func _unfold(row: EditorProperty) -> void:
+	for button: Button in row.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and button.toggle_mode and not button.text.is_empty():
+			if not button.button_pressed:
+				button.button_pressed = true
+				button.pressed.emit()
+			break
+	await _frames(4)

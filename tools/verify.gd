@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Run each stage in a clean project with the same Godot executable as this script.
-const MODES := ["create", "reopen", "edit", "verify", "config", "native", "native-reopen"]
+const MODES := ["create", "reopen", "edit", "verify", "config", "native", "native-reopen",
+		"inheritance", "inheritance-reopen"]
 const NATIVE_CHECK := """extends Node
 
 const SHAPE := preload("res://circle.jres")
@@ -95,6 +96,8 @@ func _install(folder: String, editor: bool) -> bool:
 	if editor:
 		if not _copy("res://tests/editor", folder.path_join("addons/qa")):
 			return false
+		if not _copy("res://tests/fixtures/inheritance", folder.path_join("examples/inheritance")):
+			return false
 		plugins.append("res://addons/qa/plugin.cfg")
 		var hit := folder.path_join("examples/hit.gd")
 		var extra := '\n@export var preview_only: String = "editor preview"\n'
@@ -136,8 +139,7 @@ func _editor(folder: String) -> bool:
 	for mode: String in MODES:
 		var args := PackedStringArray(["--editor", "--single-window", "--rendering-method", "gl_compatibility",
 				"--resolution", "1600x1000", "--language", "en", "--quit-after", "650", "--", "--jres-ui", mode])
-		if not _run(folder, mode, args, "JRES_EDITOR %s PASSED" % mode):
-			return false
+		var passed := _run(folder, mode, args, "JRES_EDITOR %s PASSED" % mode)
 		var cache := folder.path_join(".godot")
 		var copied := 0
 		for file in DirAccess.get_files_at(cache):
@@ -145,7 +147,7 @@ func _editor(folder: String) -> bool:
 				if DirAccess.copy_absolute(cache.path_join(file), _reports.path_join(file)) != OK:
 					return false
 				copied += 1
-		if copied == 0:
+		if not passed or copied == 0:
 			return false
 	if not _write(folder.path_join("check_native.gd"), NATIVE_CHECK):
 		return false

@@ -43,8 +43,6 @@ func from_json(json: Variant, ruleset: Dictionary) -> Variant:
 	var field: Field = ruleset.field
 	var member: Field = field.element if field.kind == TYPE_DICTIONARY else field
 	var key_kind: int = field.key.kind if field.kind == TYPE_DICTIONARY else TYPE_NIL
-	if not context._known(member, ruleset.path):
-		return null
 	var result := {}
 	for source_key: String in json:
 		var key: Variant = source_key

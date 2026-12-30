@@ -34,8 +34,6 @@ func from_json(json: Variant, ruleset: Dictionary) -> Variant:
 	var context: Graph = ruleset.context
 	var field: Field = ruleset.field
 	var member: Field = field.element if field.kind == TYPE_ARRAY else field
-	if not context._known(member, ruleset.path):
-		return null
 	var result: Array = []
 	for value: Variant in json:
 		var path := "%s[%d]" % [ruleset.path, result.size()]
