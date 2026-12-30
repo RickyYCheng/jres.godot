@@ -29,6 +29,7 @@ class Record:
 	var state := 0
 	var file: String
 	var instance: Resource
+	var refresh: Resource
 
 
 var _document: Document
@@ -56,6 +57,7 @@ func check(data: Variant, expected: Profile.Definition, file: String = "") -> bo
 		_files[file] = 0
 	if _root(data, "$", 0) < 0:
 		return false
+	_records[0].file = file
 	return _visit(0, 0)
 
 
@@ -105,16 +107,21 @@ func _record(data: Dictionary, scope: FileScope, path: String, depth: int, root:
 		var value: Variant = _value(data[name], field, scope, record, location, depth + 1)
 		if _report.error != OK:
 			return -1
-		if not field.in_range(value):
-			_report.fail(location, "Value outside allowed range.")
+		if not field.validator.is_null() and not _approved(field.validator, data[name]):
+			_report.fail(location, "Field validation failed.")
 			return -1
 		record.fields[name] = value
-	if not record.definition.validator.is_null():
-		var accepted: Variant = record.definition.validator.call(data.duplicate(true))
-		if typeof(accepted) != TYPE_BOOL or not accepted:
-			_report.fail(path, "Record validation failed.")
-			return -1
+	if not record.definition.validator.is_null() and not _approved(record.definition.validator, data):
+		_report.fail(path, "Record validation failed.")
+		return -1
 	return index
+
+
+static func _approved(check: Callable, value: Variant) -> bool:
+	if value is Dictionary or value is Array:
+		value = value.duplicate(true)
+	var accepted: Variant = check.call(value)
+	return typeof(accepted) == TYPE_BOOL and accepted
 
 
 func _link(data: Dictionary, field: Field, scope: FileScope, owner: Record, path: String, depth: int) -> Link:
@@ -186,6 +193,11 @@ func _visit(index: int, depth: int) -> bool:
 		return _report.fail(record.location, "Cyclic or too deeply nested reference.")
 	if record.state == 2:
 		return true
+	if not record.file.is_empty() and (_mode == ResourceLoader.CACHE_MODE_REPLACE_DEEP
+			or (index == 0 and _mode == ResourceLoader.CACHE_MODE_REPLACE)):
+		record.refresh = ResourceLoader.get_cached_ref(record.file)
+		if record.refresh != null and not record.definition.matches(record.refresh):
+			return _report.fail(record.location, "Incompatible cached type.")
 	record.state = 1
 	for edge in record.edges:
 		if edge.index < 0 or not _records[edge.index].definition.accepts(edge.field.target):
@@ -208,8 +220,6 @@ func _value(data: Variant, field: Field, scope: FileScope, owner: Record, path: 
 		kind = typeof(data)
 		if kind == TYPE_DICTIONARY and data.has("$i64"):
 			return Scalars.decode(data, TYPE_INT, _report, path)
-		if kind == TYPE_INT:
-			return float(data)
 	if kind == TYPE_OBJECT:
 		if data == null:
 			return null
@@ -239,8 +249,11 @@ func _value(data: Variant, field: Field, scope: FileScope, owner: Record, path: 
 			return null
 		var key_kind: int = field.key.kind if field.kind == TYPE_DICTIONARY else TYPE_NIL
 		var result := {}
-		for key: String in data:
-			if key.begins_with("$"):
+		for source_key: String in data:
+			var key := source_key
+			if key.begins_with("$$"):
+				key = key.substr(1)
+			elif key.begins_with("$"):
 				_report.fail(path, "Reserved dictionary key.")
 				return null
 			var converted: Variant = key
@@ -251,7 +264,7 @@ func _value(data: Variant, field: Field, scope: FileScope, owner: Record, path: 
 				converted = key.to_int()
 			elif key_kind == TYPE_STRING_NAME:
 				converted = StringName(key)
-			result[converted] = _value(data[key], member, scope, owner, "%s[%d]" % [path, result.size()], depth + 1)
+			result[converted] = _value(data[source_key], member, scope, owner, "%s[%d]" % [path, result.size()], depth + 1)
 			if _report.error != OK:
 				return null
 		return result
@@ -272,14 +285,16 @@ func build() -> Resource:
 		var record := _records[index]
 		if record.instance != null:
 			continue
-		var instance := record.definition.create()
+		# Never copy all storage properties over a cached object. A refresh only owns
+		# the declared fields and must call each of their setters once.
+		var instance := record.refresh if record.refresh != null else record.definition.create()
 		if instance == null:
 			_report.fail(record.location, "Cannot instantiate the registered type.")
 			return null
 		for name in record.fields:
 			instance.set(name, _materialize(record.fields[name], record.definition.fields[name]))
 		record.instance = instance
-		if not record.file.is_empty() and not _cache(record):
+		if index != 0 and record.refresh == null and not record.file.is_empty() and not _cache(record):
 			return null
 	return _records[0].instance
 
@@ -294,9 +309,6 @@ func _cache(record: Record) -> bool:
 		return true
 	if not record.definition.matches(existing):
 		return _report.fail(record.location, "Incompatible cached type.")
-	if _mode == ResourceLoader.CACHE_MODE_REPLACE_DEEP:
-		if existing.copy_from_resource(record.instance) != OK:
-			return _report.fail(record.location, "Cannot refresh cached resource.")
 	record.instance = existing
 	return true
 

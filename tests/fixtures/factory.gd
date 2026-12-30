@@ -11,6 +11,10 @@ static func rules() -> JRes.Profile:
 	profile.allow_type(JResHit, HIT)
 	profile.allow_type(JResCombo, COMBO)
 	profile.allow_type(JResTestMeter, ["hit", "charge"])
+	profile.validate_field(&"JResHit", "power", func(value: Variant) -> bool:
+		return (value is int or value is float) and value >= 0 and value <= 1000)
+	profile.validate_field(&"JResTestMeter", "charge", func(value: Variant) -> bool:
+		return (value is int or value is float) and value >= 0 and value <= 100)
 	return profile
 
 

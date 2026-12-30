@@ -16,7 +16,8 @@ func _parse_begin(object: Object) -> void:
 		return
 	var external := {}
 	for name in definition.fields:
-		_collect(object.get(name), external)
+		if definition.fields[name].kind in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
+			_collect(object.get(name), external)
 	if external.is_empty():
 		return
 	var panel := VBoxContainer.new()
@@ -41,15 +42,3 @@ static func _collect(value: Variant, links: Dictionary) -> void:
 				links[item.resource_path] = item
 	elif value is Dictionary:
 		_collect(value.values(), links)
-
-
-func _parse_property(object: Object, _type: Variant.Type, name: String, _hint_type: PropertyHint,
-		_hint_string: String, usage: int, _wide: bool) -> bool:
-	if not usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-		return false
-	var source: Script = object.get_script()
-	var types: Dictionary = ProjectSettings.get_setting(Settings.TYPES, {})
-	if source == null or not types.has(source.get_global_name()):
-		return false
-	# Unlisted fields would disappear after reopening the file.
-	return not name in types[source.get_global_name()]

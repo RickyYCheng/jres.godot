@@ -107,23 +107,25 @@ func _register(id: StringName, source: Script, base: StringName, fields: Array, 
 	definition.id = id
 	definition.source = source
 	definition.base = base
+	var selected := {}
 	for name in fields:
 		if typeof(name) not in [TYPE_STRING, TYPE_STRING_NAME] or not String(name).is_valid_identifier():
 			return _reject()
-		if name == "script" or definition.fields.has(name):
+		if name == "script" or selected.has(name):
 			return _reject()
-		for prop: Dictionary in properties:
-			if prop.name != name or not (prop.usage & PROPERTY_USAGE_STORAGE):
-				continue
-			if source != null and not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
-				continue
-			var field := Field.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
-			if not field.supported() or (prop.usage & PROPERTY_USAGE_READ_ONLY):
-				return _reject()
-			definition.fields[name] = field
-			break
-		if not definition.fields.has(name):
+		selected[name] = true
+	# Match Godot's property order. Neither JSON order nor checkbox order drives setters.
+	for prop: Dictionary in properties:
+		if not selected.has(prop.name) or not (prop.usage & PROPERTY_USAGE_STORAGE):
+			continue
+		if source != null and not (prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var field := Field.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
+		if not field.supported() or (prop.usage & PROPERTY_USAGE_READ_ONLY):
 			return _reject()
+		definition.fields[prop.name] = field
+	if definition.fields.size() != selected.size():
+		return _reject()
 	_types[id] = definition
 	return true
 
@@ -133,6 +135,14 @@ func validate_with(id: StringName, check: Callable) -> bool:
 	if not _types.has(id) or not check.is_valid():
 		return _reject()
 	_types[id].validator = check
+	return true
+
+
+## Optional application rule. The callback receives the JSON value of this field.
+func validate_field(id: StringName, field: String, check: Callable) -> bool:
+	if not check.is_valid() or not _types.has(id) or not _types[id].fields.has(field):
+		return _reject()
+	_types[id].fields[field].validator = check
 	return true
 
 

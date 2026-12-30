@@ -65,9 +65,6 @@ func _object(value: Resource, field: Field, path: String, depth: int) -> Diction
 		result[name] = _value(property, item, location, depth + 1)
 		if _report.error != OK:
 			return {}
-		if not item.in_range(property):
-			_report.fail(location, "Value outside allowed range.")
-			return {}
 	_active.erase(value)
 	return result
 
@@ -115,13 +112,15 @@ func _value(value: Variant, field: Field, path: String, depth: int) -> Variant:
 			_report.fail(path, "Declare the dictionary member types.")
 			return null
 		for key: Variant in value:
-			if typeof(key) != (TYPE_STRING if key_kind == TYPE_NIL else key_kind) or str(key).begins_with("$"):
-				_report.fail(path, "Invalid or reserved dictionary key.")
+			if typeof(key) != (TYPE_STRING if key_kind == TYPE_NIL else key_kind):
+				_report.fail(path, "Unexpected dictionary key type.")
 				return null
-			result[str(key)] = _value(value[key], member, "%s[%d]" % [path, result.size()], depth + 1)
+			var text := str(key)
+			if text.begins_with("$"):
+				text = "$" + text
+			result[text] = _value(value[key], member, "%s[%d]" % [path, result.size()], depth + 1)
 			if _report.error != OK:
 				return null
-		result.sort()
 		return result
 	if kind >= TYPE_PACKED_BYTE_ARRAY and value.size() > _budget.items_left:
 		_report.fail(path, "Packed array exceeds the item limit.")
