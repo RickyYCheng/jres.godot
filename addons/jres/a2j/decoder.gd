@@ -258,7 +258,7 @@ func _value(data: Variant, field: Field, scope: FileScope, owner: Record, path: 
 				return null
 			var converted: Variant = key
 			if key_kind == TYPE_INT:
-				if key.length() > 20 or not key.is_valid_int() or str(key.to_int()) != key:
+				if not Document.decimal_integer(key):
 					_report.fail(path, "Invalid integer key.")
 					return null
 				converted = key.to_int()

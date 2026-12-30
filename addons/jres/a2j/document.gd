@@ -179,6 +179,17 @@ func plain(value: Variant, depth: int = 0) -> bool:
 	return true
 
 
+static func decimal_integer(text: String) -> bool:
+	if text.is_empty() or text.length() > 20 or not text.is_valid_int() or text.begins_with("+"):
+		return false
+	var negative := text.begins_with("-")
+	var digits := text.trim_prefix("-")
+	if digits.begins_with("0"):
+		return text == "0"
+	var bound := "9223372036854775808" if negative else "9223372036854775807"
+	return digits.length() < bound.length() or (digits.length() == bound.length() and digits <= bound)
+
+
 static func integer(value: Variant) -> bool:
 	return ((value is int and value >= -EXACT_INT and value <= EXACT_INT)
 			or (value is float and is_finite(value) and absf(value) <= EXACT_INT and floorf(value) == value))
@@ -199,8 +210,10 @@ func upgrade(data: Variant) -> Dictionary:
 	while current < profile.version and profile._migrations.has(current):
 		data = profile._migrations[current].call(data.duplicate(true))
 		current += 1
-		if (not data is Dictionary or not plain(data) or data.get("$type") != root
-				or data.get("$version") != FORMAT or data.get("$schema") != current):
+		if (not data is Dictionary or not plain(data)
+				or not data.get("$type") is String or data["$type"] != root
+				or not integer(data.get("$version")) or data["$version"] != FORMAT
+				or not integer(data.get("$schema")) or data["$schema"] != current):
 			report.fail("$", "Invalid migration result.")
 			return {}
 	if current != profile.version:

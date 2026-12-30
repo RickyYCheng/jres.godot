@@ -29,7 +29,7 @@ static func _read_int(value: Variant) -> Variant:
 		return int(value)
 	if value is Dictionary and value.size() == 1 and value.get("$i64") is String:
 		var decimal: String = value["$i64"]
-		if decimal.length() <= 20 and decimal.is_valid_int() and str(decimal.to_int()) == decimal:
+		if Document.decimal_integer(decimal):
 			return decimal.to_int()
 	return null
 

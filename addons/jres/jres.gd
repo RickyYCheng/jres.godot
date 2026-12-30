@@ -51,9 +51,12 @@ static func load(path: String, expected: Variant, profile: Profile = null, repor
 	var output := _begin(report)
 	var rules := _rules(profile)
 	var result: Resource
-	var text := _Storage.read(path, rules.max_bytes, output)
-	if output.error == OK:
-		result = _Codec.decode(text, expected, rules, output)
+	if not rules.is_valid() or rules._expected(expected) == null:
+		output.fail("$", "Invalid allowlist or expected type.")
+	else:
+		var text := _Storage.read(path, rules.max_bytes, output)
+		if output.error == OK:
+			result = _Codec.decode(text, expected, rules, output)
 	_finish(output, report)
 	return result
 
