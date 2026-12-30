@@ -118,6 +118,7 @@ func _create() -> void:
 	await _capture("saved")
 	var raw := JSON.parse_string(FileAccess.get_file_as_string("res://new_hit.jres")) as Dictionary
 	_check(raw.power == 56, "new file JSON contains edit")
+	_check(not raw.has("preview_only"), "unregistered field stays off disk")
 
 
 func _key(code: Key, unicode: int = 0, ctrl := false) -> void:
@@ -193,21 +194,48 @@ func _save() -> bool:
 
 func _open(path: String) -> bool:
 	var dock := EditorInterface.get_file_system_dock()
+	var files := EditorInterface.get_resource_filesystem()
+	var tree := dock.find_children("*", "Tree", true, false)[0] as Tree
+	for i in 60:
+		if not files.is_scanning() and not files.get_file_type(path).is_empty():
+			break
+		await _frames(1)
+	if not _check(not files.get_file_type(path).is_empty(), "indexed " + path):
+		return false
 	dock.navigate_to_path(path)
 	await _frames()
-	var tree := dock.find_children("*", "Tree", true, false)[0] as Tree
-	tree.grab_focus()
-	await _frames(1)
-	_key(KEY_ENTER)
-	await _frames(6)
-	var current := _ui.get_edited_object() as Resource
-	return _check(current != null and current.resource_path == path, "open " + path)
+	# The editor may restore its previous cursor after navigation. Activate the
+	# selected resource itself, never the folder left under the cursor.
+	var target: TreeItem
+	for i in 60:
+		target = tree.get_root()
+		while target != null and target.get_metadata(0) != path:
+			target = target.get_next_in_tree()
+		if target != null:
+			break
+		await _frames(1)
+	if not _check(target != null, "listed " + path):
+		return false
+	tree.deselect_all()
+	target.select(0)
+	if not _check(tree.get_selected() == target, "selected " + path):
+		return false
+	tree.item_activated.emit()
+	for i in 60:
+		await _frames(1)
+		var current := _ui.get_edited_object() as Resource
+		if current != null and current.resource_path == path:
+			await _frames(4)
+			return _check(true, "open " + path)
+	print("INSPECTED ", _ui.get_edited_object())
+	return _check(false, "open " + path)
 
 
 func _reopen() -> void:
 	if not await _open("res://new_hit.jres"):
 		return
 	_check(_ui.get_edited_object().get("power") == 56, "saved edit survived restart")
+	_check(_row(_ui, "preview_only") != null, "unregistered field remains visible")
 	await _capture("inspector")
 
 

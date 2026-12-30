@@ -22,6 +22,11 @@ function Invoke-JResCheck {
     $code = $LASTEXITCODE
     $text = Get-Content -Raw -Encoding utf8 -LiteralPath $log
     $bad = $text -match '(?m)^(?:SCRIPT ERROR|ERROR|WARNING|FATAL):'
+    if ($Label -eq 'assignment') {
+        # One native refusal from direct assignment, one from JRes. No other errors.
+        $errors = @($text -split '\r?\n' | Where-Object { $_ -match '^(SCRIPT ERROR|ERROR|WARNING|FATAL):' })
+        $bad = $errors.Count -ne 2 -or $errors[0] -ne 'ERROR: RectangleShape2D size cannot be negative.' -or $errors[1] -ne $errors[0]
+    }
     if ($Label -eq 'refusal') {
         # Only the three explicitly rejected loads are allowed to log errors.
         $expectedErrors = '^(ERROR: (Resource file not found: user://external\.jres|Error loading resource: .(?:user://external|res://denied)\.jres|JRes \$: Unexpected root type\.|Failed loading resource: res://denied\.jres|Failed to load script "res://rejected_preload.gd")|SCRIPT ERROR: Parse Error: Could not preload resource file "res://denied.jres")'
@@ -45,6 +50,8 @@ function New-JResConsumer {
     $settings = $settings.Replace('config/name="JRes"', ('config/name="' + $runName + '"' + [char]10 + 'run/main_scene="res://startup.tscn"'))
     $extra = ''
     if ($WithEditor) {
+        # Demonstrate an exported field visible in the Inspector but outside the file contract.
+        '@export var preview_only: String = "editor preview"' | Add-Content -LiteralPath "$Folder/examples/hit.gd" -Encoding utf8
         New-Item -ItemType Directory -Path "$Folder/addons/qa" | Out-Null
         Copy-Item -Path "$root/tests/editor/*" -Destination "$Folder/addons/qa"
         $extra = ', "res://addons/qa/plugin.cfg"'
@@ -65,6 +72,7 @@ try {
     New-JResConsumer $isolated
     Invoke-JResCheck $isolated 'consumer-import' @('--import') 'first_scan_filesystem'
     Invoke-JResCheck $isolated 'consumer' @('--quit-after', '100') 'JRES_CONSUMER PASSED'
+    Invoke-JResCheck $isolated 'assignment' @('--script', 'res://assignment.gd', '--quit-after', '100') 'JRES_ASSIGNMENT PASSED'
     foreach ($extension in '.jres', '.jres.uid') {
         Rename-Item -LiteralPath "$isolated/examples/shared$extension" -NewName "moved$extension"
     }

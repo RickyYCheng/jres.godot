@@ -15,4 +15,5 @@ func _ready() -> void:
 	var passed := denied and allowed != null and allowed.power == fresh.power
 	print("JRES_REFUSAL external=", external == null, " unlisted=", unlisted == null,
 			" preload=", invalid_source == null or not invalid_source.can_instantiate(), " valid=", allowed != null)
-	get_tree().quit(0 if passed else 1)
+	var removed := DirAccess.remove_absolute(path)
+	get_tree().quit(0 if passed and removed == OK else 1)
