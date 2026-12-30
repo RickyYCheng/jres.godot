@@ -5,6 +5,7 @@ JRes 是 Godot 的 JSON Resource 插件。工程资源、存档和外部配置�
 ## 开发说明
 
 - 使用 Godot 4.8 标准版、带类型的 GDScript 和 Compatibility 渲染器，无 Mono。兼顾 Android。开发过程中禁止导出，可以运行、测试、编译
+- 禁止下载 Godot。开发、测试和兼容性验证只使用本机已有的 Godot 版本
 - 不得假设使用方或开发者使用 Windows。插件、测试和仓库工具保持跨平台，优先使用 Godot 自身的能力。禁止把本机的系统、Shell、目录、编辑器安装方式和桌面环境当作项目依赖
 - 使用 Git 并自行提交。保留资源 UID 和 .uid 文件，不提交 .godot 缓存、测试产物和本机配置
 - 插件位于 res://addons/jres，单独复制该目录即可使用。不得依赖示例、测试、工具、游戏代码或其他插件
