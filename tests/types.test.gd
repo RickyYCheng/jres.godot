@@ -55,6 +55,23 @@ func test_math_packed_and_container_values_match_the_original() -> void:
 		expect_equal(JRes.stringify(result, profile), text)
 
 
+func test_float_text_matches_godot_and_direct_data_retains_precision() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(Values, ["doubles"], &"values"))
+	var original := Values.new()
+	var smallest := "0100000000000000".hex_decode().decode_double(0)
+	original.doubles = PackedFloat64Array([0.1, PI, 1e-30, 1e-307, 1e307, smallest])
+	var native := JSON.stringify(original.doubles, "", false, true)
+	var parsed := JRes.parse(JRes.stringify(original, profile), Values, profile) as Values
+	expect_not_null(parsed)
+	if parsed:
+		expect_equal(parsed.doubles, PackedFloat64Array(JSON.parse_string(native)))
+	var direct := JRes.to_native(JRes.from_native(original, profile), Values, profile) as Values
+	expect_not_null(direct)
+	if direct:
+		expect_equal(direct.doubles, original.doubles)
+
+
 func test_out_of_range_integer_representations_fail_cleanly() -> void:
 	var profile := JRes.Profile.new()
 	expect_true(profile.allow_type(JResTestValues, ["number", "counts"]))

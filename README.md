@@ -157,6 +157,7 @@ Setters can clamp values, ignore writes, or update other fields. The plugin assi
 For versioned data, set `profile.version` and register `migrate_from(previous, callback)` for each upgrade. Each callback receives a copy of the old document and returns a dictionary with `$schema` incremented by one. Keep the root type and format version unchanged. The resulting document must pass validation.
 
 - Values include booleans, integers, finite floats, strings, `StringName`, `NodePath`, Godot math types, packed arrays, arrays, and dictionaries. Math values use component arrays. Resource slots can be `null`.
+- JSON text uses Godot's full-precision float formatting. Parsing can round the last digits or turn extremely small values into zero.
 - Packed byte, integer, and vector arrays use hexadecimal byte strings. Packed floats, colors, and strings use JSON arrays. Colors retain all four components.
 - Typed collections retain their declared types, null slots, and dictionary insertion order. Dictionary keys can be strings, `StringName` values, or integers. Untyped collections accept plain data and string keys. Declare the element type for collections of resources.
 - Integers outside the exact double-precision range and integers in untyped slots use a decimal string such as `{"$i64":"9223372036854775807"}`. Dictionary keys beginning with `$` gain an extra leading `$` on disk.
