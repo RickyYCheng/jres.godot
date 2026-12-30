@@ -4,6 +4,71 @@ const Flow := preload("fixtures/flow.gd")
 const F := preload("fixtures/factory.gd")
 
 
+class WithDefaults extends "fixtures/required_args.gd":
+	func _init(initial: int = 16) -> void:
+		super(initial)
+
+
+class InheritedRequired extends "fixtures/required_args.gd":
+	pass
+
+
+class StoredFields extends Resource:
+	@export var 数量 := 1
+	@export_storage var _notes: Dictionary[String, Variant] = {}
+	@export_storage var private_value := "not selected"
+
+
+func test_only_the_effective_constructor_needs_to_accept_no_arguments() -> void:
+	expect_false(JRes.Profile.new().allow_type(InheritedRequired, ["power"], &"required"))
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(WithDefaults, ["power"], &"defaults"))
+	var value := WithDefaults.new()
+	expect_equal(value.power, 16)
+	value.power = 8
+	var copy := JRes.parse(JRes.stringify(value, profile), WithDefaults, profile) as WithDefaults
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.power, 8)
+
+
+func test_explicit_storage_properties_use_godot_names_and_variant_metadata() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(StoredFields, ["数量", "_notes"], &"记录"))
+	var original := StoredFields.new()
+	original.数量 = 36
+	original._notes = {"items": [2, true, null], "factor": 0.5}
+	var text := JRes.stringify(original, profile)
+	expect_false(text.contains("private_value"))
+	var copy := JRes.parse(text, StoredFields, profile) as StoredFields
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.数量, 36)
+		expect_equal(copy._notes, original._notes)
+		expect_true(copy._notes.is_same_typed(original._notes))
+
+
+func test_container_base_script_does_not_require_permission_to_instantiate_it() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(JResCombo, ["steps", "variants"]))
+	expect_true(profile.allow_type(JResTestCritical, ["power", "multiplier"]))
+	var item := JResTestCritical.new()
+	var combo := JResCombo.new()
+	combo.steps = [item, null]
+	combo.variants = {&"alias": item}
+	var copy := JRes.parse(JRes.stringify(combo, profile), JResCombo, profile) as JResCombo
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.steps.get_typed_script(), JResHit)
+		expect_equal(copy.variants.get_typed_value_script(), JResHit)
+		expect_true(copy.steps[0] is JResTestCritical)
+		expect_true(is_same(copy.variants[&"alias"], copy.steps[0]))
+	combo.steps = [JResHit.new()]
+	var report := JRes.Report.new()
+	expect_empty(JRes.stringify(combo, profile, report))
+	expect_equal(report.path, "$.steps[0]")
+
+
 func test_property_order_and_refusal_match_direct_godot_assignment() -> void:
 	var profile := JRes.Profile.new()
 	expect_true(profile.allow_type(Flow, ["refused", "second", "first"], &"flow"))

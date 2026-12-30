@@ -73,6 +73,57 @@ func test_nested_native_resource_needs_its_own_type_permission() -> void:
 			expect_false(is_same(copy.gradient, texture.gradient))
 
 
+func test_native_property_names_can_include_slashes() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_builtin(&"Environment", ["glow_levels/2"]))
+	var original := Environment.new()
+	original.set("glow_levels/2", 0.5)
+	var data := JRes.from_native(original, profile)
+	expect_equal(data.get("glow_levels/2"), 0.5)
+	expect_false(data.has("glow_levels/3"))
+	var copy := JRes.to_native(data, &"Environment", profile)
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.get("glow_levels/2"), original.get("glow_levels/2"))
+
+
+func test_resource_picker_lists_are_not_single_class_names() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_builtin(&"BoxMesh", ["material"]))
+	expect_true(profile.allow_builtin(&"StandardMaterial3D", ["albedo_color"]))
+	var mesh := BoxMesh.new()
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.CORAL
+	mesh.material = material
+	var data := JRes.from_native(mesh, profile)
+	var copy := JRes.to_native(data, &"BoxMesh", profile) as BoxMesh
+	expect_not_null(copy)
+	if copy:
+		expect_true(copy.material is StandardMaterial3D)
+		expect_equal(copy.material.get("albedo_color"), material.albedo_color)
+	expect_true(profile.allow_builtin(&"CircleShape2D", ["radius"]))
+	data.material = {"$type": "CircleShape2D", "radius": 5.0}
+	var report := JRes.Report.new()
+	expect_null(JRes.to_native(data, &"BoxMesh", profile, report))
+	expect_equal(report.path, "$.material")
+
+
+func test_resource_picker_filters_in_native_arrays() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_builtin(&"Shortcut", ["events"]))
+	expect_true(profile.allow_builtin(&"InputEventAction", ["action"]))
+	var event := InputEventAction.new()
+	event.action = &"jump"
+	var shortcut := Shortcut.new()
+	shortcut.events = [event]
+	var copy := JRes.parse(JRes.stringify(shortcut, profile), &"Shortcut", profile) as Shortcut
+	expect_not_null(copy)
+	if copy:
+		expect_equal(copy.events.size(), 1)
+		expect_true(copy.events[0] is InputEventAction)
+		expect_equal(copy.events[0].action, &"jump")
+
+
 func test_scripted_native_subclass_combines_fields_and_keeps_its_identity() -> void:
 	var profile := JRes.Profile.new()
 	expect_true(profile.allow_builtin(&"CircleShape2D", ["radius"]))

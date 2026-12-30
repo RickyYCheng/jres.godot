@@ -23,6 +23,8 @@ func _init(type: int, class_id: StringName = &"", hint: int = PROPERTY_HINT_NONE
 	target = class_id
 	if kind == TYPE_OBJECT and target == &"" and hint == PROPERTY_HINT_RESOURCE_TYPE:
 		target = text
+	if kind == TYPE_OBJECT and "," in String(target):
+		target = _resource_base(target)
 	if kind == TYPE_ARRAY:
 		element = _part(text)
 	if kind == TYPE_DICTIONARY:
@@ -30,9 +32,25 @@ func _init(type: int, class_id: StringName = &"", hint: int = PROPERTY_HINT_NONE
 		element = _part(text.get_slice(";", 1))
 
 
+## Native resource pickers can list several classes and exclusions. Only the
+## shared type matters for assignment. Concrete instances still need permission.
+static func _resource_base(names: String) -> StringName:
+	var base := &""
+	for name in names.split(",", false):
+		if name.begins_with("-"):
+			continue
+		if not data_class(name):
+			return &""
+		if base == &"":
+			base = name
+		while not ClassDB.is_parent_class(name, base):
+			base = ClassDB.get_parent_class(base)
+	return base
+
+
 func _part(text: String) -> RefCounted:
 	# Godot encodes a container member as "type[/hint]:hint_string".
-	if text.is_empty():
+	if text.is_empty() or text == "Variant":
 		return get_script().new(TYPE_NIL)
 	var tag := text.get_slice(":", 0)
 	var suffix := text.substr(tag.length() + 1)

@@ -32,14 +32,15 @@ class Definition:
 		return value.get_script() == null and value.get_class() == base
 
 	func accepts(target: StringName) -> bool:
-		if ClassDB.is_parent_class(base, target):
-			return true
+		return ClassDB.is_parent_class(base, target) or script_for(target) != null
+
+	func script_for(target: StringName) -> Script:
 		var current := source
 		while current != null:
 			if current.get_global_name() == target:
-				return true
+				return current
 			current = current.get_base_script()
-		return false
+		return null
 
 	func create() -> Resource:
 		if source != null:
@@ -50,7 +51,7 @@ class Definition:
 static func valid_id(id: String) -> bool:
 	if id.is_empty() or id.length() > 128:
 		return false
-	return id.replace(".", "_").replace("-", "_").is_valid_ascii_identifier() and not id.begins_with(".")
+	return id.replace(".", "_").replace("-", "_").is_valid_unicode_identifier() and not id.begins_with(".")
 
 
 func is_valid() -> bool:
@@ -74,9 +75,10 @@ func allow_type(source: Script, fields: Array, id: StringName = &"") -> bool:
 static func _script_type(source: Script) -> bool:
 	if not source is GDScript or source.is_abstract() or not Field.data_class(source.get_instance_base_type()):
 		return false
+	# Godot calls the nearest _init. The method list starts with the derived class.
 	for item in source.get_script_method_list():
-		if item.name == &"_init" and item.args.size() > item.default_args.size():
-			return false
+		if item.name == &"_init":
+			return item.args.size() == item.default_args.size()
 	return true
 
 
@@ -99,8 +101,6 @@ static func _properties(base: StringName, source: Script = null) -> Dictionary[S
 		if not (prop.usage & PROPERTY_USAGE_STORAGE) or prop.usage & (PROPERTY_USAGE_INTERNAL | PROPERTY_USAGE_READ_ONLY):
 			continue
 		if prop.name in [&"script", &"resource_local_to_scene", &"resource_name", &"resource_path", &"resource_scene_unique_id", &"resource_priority"]:
-			continue
-		if not String(prop.name).is_valid_identifier() or String(prop.name).begins_with("_"):
 			continue
 		var field := Field.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
 		if field.supported():
@@ -196,7 +196,8 @@ func _expected(expected: Variant) -> Definition:
 
 
 func _script_for(target: StringName) -> Script:
-	for item in _types.values():
-		if item.source != null and item.source.get_global_name() == target:
-			return item.source
+	for item: Definition in _types.values():
+		var script := item.script_for(target)
+		if script != null:
+			return script
 	return null
