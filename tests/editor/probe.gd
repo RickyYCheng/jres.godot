@@ -388,6 +388,7 @@ func _project_menu(label: String, window_type: String) -> Window:
 
 
 func _configure() -> void:
+	await _check_plugin_lifecycle()
 	await _check_manual_settings()
 	var dialog := await _project_menu("JRes Allowlist…", "ConfirmationDialog") as ConfirmationDialog
 	if not _check(dialog != null, "allowlist dialog"):
@@ -436,6 +437,24 @@ func _configure() -> void:
 	_check(Array(project.JResHit) == ["power", "offset"], "custom resource fields unchanged")
 	_check(not disk.has_section_key("jres", "external_types"), "no duplicate type list")
 	_check(not disk.has_section_key("jres", "references"), "no file registry")
+
+
+func _check_plugin_lifecycle() -> void:
+	var sample := load("res://examples/shared.jres") as Resource
+	var original: Dictionary = ProjectSettings.get_setting("jres/types").duplicate(true)
+	for _cycle in 2:
+		var dialog := await _project_menu("JRes Allowlist…", "ConfirmationDialog")
+		if not _check(dialog != null, "open allowlist before disabling plugin"):
+			return
+		EditorInterface.set_plugin_enabled("jres", false)
+		await _frames()
+		_check(not is_instance_valid(dialog), "disabling frees the open dialog")
+		_check("jres" not in ResourceSaver.get_recognized_extensions(sample), "editor saver removed")
+		EditorInterface.set_plugin_enabled("jres", true)
+		await _frames()
+		var formats := ResourceSaver.get_recognized_extensions(sample)
+		_check(formats.count("jres") == 1 and formats[0] == "jres", "one priority saver after enabling")
+		_check(ProjectSettings.get_setting("jres/types") == original, "allowlist survives plugin toggle")
 
 
 func _check_manual_settings() -> void:
