@@ -62,6 +62,8 @@ Godot controls Inspector visibility. An inherited `@export` field stays visible 
 
 Fields, arrays, and dictionaries can use an abstract base type. For example, an `Array[Shape2D]` can hold registered circles and rectangles. Register `CircleShape2D` and `RectangleShape2D` with their own fields. The abstract `Shape2D` needs no entry. The same applies to `@abstract` scripts.
 
+Give script types used in field declarations a `class_name` so JRes can check them before construction. Godot can report an inner class as just `Resource`. For a single field, JRes can then enforce only that base type and the allowlist. Typed arrays and dictionaries also expose the actual element script on the instance. JRes checks it before assigning fields, when approved constructors may already have run.
+
 ## JSON serialization
 
 Use `JRes.stringify()` to turn a resource into JSON text. Pass the expected resource type to `JRes.parse()` to restore it. Both calls work in memory.
@@ -166,7 +168,7 @@ For versioned data, set `profile.version` and register `migrate_from(previous, c
 
 ## Security
 
-The allowlist starts empty. The plugin checks the entire document, including nested resources and references, before it creates resources or assigns properties. It rejects unexpected types, extra fields, and missing required fields.
+The allowlist starts empty. JRes checks the entire document, including nested resources and references, against the allowlist and the property metadata Godot exposes before constructing resources. It rejects unexpected types, extra fields, and missing required fields.
 
 Trust the project settings, registered types, and callbacks. Enabling a field authorizes its getter and setter, including any side effects. For external data, choose fields whose setters can safely receive those values. The plugin rejects scripts, scenes, shaders, GDExtensions, callables, signals, and RIDs as data. A document cannot register classes or choose a script to load.
 

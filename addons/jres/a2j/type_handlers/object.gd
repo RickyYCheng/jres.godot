@@ -122,25 +122,41 @@ func _make_reference(name: Variant) -> Dictionary:
 func resolve_references(context: _JResGraph, record: _JResGraph._JResRecord) -> void:
 	for property in record.fields:
 		var field := record.definition.fields[property]
-		var value: Variant = _resolve_reference(record.fields[property], field, context)
+		var target: Variant
+		var member_script: Script
+		if field.kind in [TYPE_ARRAY, TYPE_DICTIONARY]:
+			target = record.instance.get(property)
+			if target is Array:
+				member_script = target.get_typed_script()
+			elif target is Dictionary:
+				member_script = target.get_typed_value_script()
+		var value: Variant = _resolve_reference(record.fields[property], field, context, member_script)
+		if report.error != OK:
+			return
 		if field.kind == TYPE_ARRAY:
-			value = _JResUtil.type_array(value, record.instance.get(property))
+			value = _JResUtil.type_array(value, target)
 		elif field.kind == TYPE_DICTIONARY:
-			value = _JResUtil.type_dictionary(value, record.instance.get(property))
-		record.instance.set(property, value)
+			value = _JResUtil.type_dictionary(value, target)
+		record.fields[property] = value
 
 
-func _resolve_reference(value: Variant, field: _JResField, context: _JResGraph) -> Variant:
+func _resolve_reference(value: Variant, field: _JResField, context: _JResGraph, member_script: Script) -> Variant:
 	if value is _JResGraph._JResLink:
-		return context._records[value.index].instance
+		var instance := context._records[value.index].instance
+		# Property metadata can describe a local script only by its native base.
+		# The typed container retains the actual script, even for an inner class.
+		if member_script != null and not is_instance_of(instance, member_script):
+			report.fail(value.path, "Reference has the wrong collection element type.")
+			return null
+		return instance
 	if field.kind == TYPE_ARRAY:
 		if field.element.kind == TYPE_OBJECT:
 			for i in value.size():
-				value[i] = _resolve_reference(value[i], field.element, context)
+				value[i] = _resolve_reference(value[i], field.element, context, member_script)
 	if field.kind == TYPE_DICTIONARY:
 		if field.element.kind == TYPE_OBJECT:
 			for key: Variant in value:
-				value[key] = _resolve_reference(value[key], field.element, context)
+				value[key] = _resolve_reference(value[key], field.element, context, member_script)
 	return value
 
 

@@ -180,10 +180,18 @@ func _from_json(value: Variant, field: _JResField, scope: _JResFileScope,
 
 
 func _call_next_pass_functions() -> Resource:
-	# Populate children first. Back-edges already have an instance to point to.
+	# Finish all typed containers before invoking any setter, including on cached resources.
 	for callable: Callable in _process_next_pass_functions:
 		callable.call(self)
+		if _report.error != OK:
+			_process_next_pass_functions.clear()
+			return null
 	_process_next_pass_functions.clear()
+	# Populate children first. Back-edges already have an instance to point to.
+	for index in _order:
+		var record := _records[index]
+		for property in record.fields:
+			record.instance.set(property, record.fields[property])
 	for index in _order:
 		var record := _records[index]
 		if index != 0 and record.refresh == null and not record.file.is_empty() and not _cache(record):

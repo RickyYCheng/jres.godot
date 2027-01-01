@@ -16,6 +16,59 @@ class StoredTypes extends Resource:
 	@export_storage var hits: Array[JResHit] = []
 
 
+class LocalEntry extends Resource:
+	@export var power: int
+
+
+class DerivedEntry extends LocalEntry:
+	pass
+
+
+class LocalCollections extends Resource:
+	static var writes := 0
+	@export var entry: Resource:
+		set(value):
+			writes += 1
+			entry = value
+	@export var items: Array[LocalEntry]
+	@export_storage var lookup: Dictionary[StringName, LocalEntry]
+
+
+func test_local_script_collections_reject_incompatible_references_before_assignment() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(LocalCollections, ["entry", "items", "lookup"], &"container"))
+	expect_true(profile.allow_type(LocalEntry, ["power"], &"entry"))
+	expect_true(profile.allow_type(DerivedEntry, ["power"], &"derived"))
+	expect_true(profile.allow_type(JResHit, ["power"]))
+	var report := JRes.Report.new()
+	var data := {
+		"$version": 1, "$schema": 1, "$type": "container",
+		"entry": {"$type": "entry", "$id": 1, "power": 7},
+		"items": [null, {"$ref": 1}, {"$type": "derived", "power": 16}],
+		"lookup": {"key": {"$ref": 1}},
+	}
+	var copy := JRes.to_native(data, LocalCollections, profile, report) as LocalCollections
+	expect_not_null(copy, str(report))
+	if copy:
+		expect_true(is_same(copy.entry, copy.items[1]))
+		expect_true(is_same(copy.entry, copy.lookup[&"key"]))
+		expect_true(copy.items[2] is DerivedEntry)
+		expect_equal(copy.items.get_typed_script(), LocalEntry)
+		expect_equal(copy.lookup.get_typed_value_script(), LocalEntry)
+	data.entry["$type"] = "JResHit"
+	LocalCollections.writes = 0
+	expect_null(JRes.to_native(data, LocalCollections, profile, report))
+	expect_equal(report.path, "$.items[1]")
+	data.items = []
+	expect_null(JRes.to_native(data, LocalCollections, profile, report))
+	expect_equal(report.path, "$.lookup[0]")
+	expect_equal(LocalCollections.writes, 0)
+	data.lookup = {}
+	copy = JRes.to_native(data, LocalCollections, profile, report)
+	expect_true(copy != null and copy.entry is JResHit)
+	expect_equal(LocalCollections.writes, 1)
+
+
 func test_typed_storage_distinguishes_enums_and_resource_classes() -> void:
 	var profile := JRes.Profile.new()
 	expect_true(profile.allow_type(StoredTypes, ["states", "labels", "keys", "hits"], &"stored"))
