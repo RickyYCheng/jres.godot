@@ -1,8 +1,8 @@
 @tool
 extends ConfirmationDialog
 
-const Profile := preload("../profile.gd")
-const Settings := preload("../settings.gd")
+const _JResProfile := preload("../profile.gd")
+const _JResSettings := preload("../settings.gd")
 
 var _selector := OptionButton.new()
 var _search := LineEdit.new()
@@ -41,9 +41,9 @@ func _init() -> void:
 
 
 func open() -> void:
-	_paths = Settings.class_paths()
+	_paths = _JResSettings.class_paths()
 	_search.text = ""
-	var entries: Variant = ProjectSettings.get_setting(Settings.TYPES, {})
+	var entries: Variant = ProjectSettings.get_setting(_JResSettings.TYPES, {})
 	_search.editable = entries is Dictionary and entries.keys().all(func(key: Variant) -> bool:
 		return key is String or key is StringName)
 	if _search.editable:
@@ -61,13 +61,13 @@ func _refresh() -> void:
 	_names.assign(_types.keys())
 	_names.sort()
 	var choices: Array[String] = []
-	var parents := Settings.script_parents()
+	var parents := _JResSettings.script_parents()
 	for type: String in _paths:
-		var base := Settings.base_type(type, parents)
-		if Profile._instantiable_base(base) and not _types.has(type):
+		var base := _JResSettings.base_type(type, parents)
+		if _JResProfile._instantiable_base(base) and not _types.has(type):
 			choices.append(type)
 	for type: String in ClassDB.get_inheriters_from_class("Resource"):
-		if not _types.has(type) and Profile._native_type(type) and not Profile._properties(type).is_empty():
+		if not _types.has(type) and _JResProfile._native_type(type) and not _JResProfile._properties(type).is_empty():
 			choices.append(type)
 	choices.sort()
 	_names.append_array(choices)
@@ -125,12 +125,12 @@ func _field_groups(type: String) -> Dictionary:
 	var source: GDScript
 	if _paths.has(type):
 		source = ResourceLoader.load(_paths[type], "GDScript") as GDScript
-		if not Profile._script_type(source):
+		if not _JResProfile._script_type(source):
 			return {}
 		base = source.get_instance_base_type()
-	elif not Profile._native_type(base):
+	elif not _JResProfile._native_type(base):
 		return {}
-	var fields := Profile._properties(base, source)
+	var fields := _JResProfile._properties(base, source)
 	var groups := {}
 	# Script categories identify the declaring class without constructing an instance.
 	if source != null:
@@ -169,10 +169,10 @@ func _apply(remove: bool) -> void:
 			_note.text = "Select at least one field or click Remove."
 			return
 		settings[name] = allowed
-	var key := Settings.TYPES
+	var key := _JResSettings.TYPES
 	var previous: Variant = ProjectSettings.get_setting(key)
 	ProjectSettings.set_setting(key, settings)
-	if not remove and not Settings.profile().is_valid():
+	if not remove and not _JResSettings.profile().is_valid():
 		ProjectSettings.set_setting(key, previous)
 		_note.text = "Check the selected type and fields."
 		return

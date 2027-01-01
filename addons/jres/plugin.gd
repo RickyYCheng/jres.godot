@@ -1,22 +1,22 @@
 @tool
 extends EditorPlugin
 
-const Config := preload("editor/config.gd")
+const _JResConfig := preload("editor/config.gd")
 const MENU := "JRes Allowlist…"
-const Loader := preload("format/loader.gd")
-const Saver := preload("format/saver.gd")
-var _config: Config
-var _bootstrap: Loader
-var _saver: Saver
+const _JResLoader := preload("format/loader.gd")
+const _JResSaver := preload("format/saver.gd")
+var _config: _JResConfig
+var _bootstrap: _JResLoader
+var _saver: _JResSaver
 
 
 func _enter_tree() -> void:
 	# A fresh editor may have no global class cache on its first filesystem scan.
 	if "jres" not in ResourceLoader.get_recognized_extensions_for_type("Resource"):
-		_bootstrap = Loader.new()
+		_bootstrap = _JResLoader.new()
 		ResourceLoader.add_resource_format_loader(_bootstrap)
 	_install_saver()
-	_config = Config.new()
+	_config = _JResConfig.new()
 	EditorInterface.get_base_control().add_child(_config)
 	add_tool_menu_item(MENU, _config.open)
 	EditorInterface.get_resource_filesystem().script_classes_updated.connect(_classes_updated)
@@ -43,6 +43,6 @@ func _classes_updated() -> void:
 
 func _install_saver() -> void:
 	if _saver == null and is_inside_tree():
-		_saver = Saver.new()
+		_saver = _JResSaver.new()
 		_saver.editor_priority = true
 		ResourceSaver.add_resource_format_saver(_saver, true)

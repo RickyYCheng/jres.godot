@@ -79,7 +79,7 @@ func from_json(json: Variant, _ruleset: Dictionary) -> Variant:
 
 	elif type == 'PackedStringArray':
 		value = value as Array
-		if not Util.is_string_array(value):
+		if not _JResUtil.is_string_array(value):
 			report_error(1)
 			return null
 		return PackedStringArray(value)

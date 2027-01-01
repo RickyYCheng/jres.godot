@@ -2,7 +2,7 @@
 @tool
 extends "a2j_type_handler.gd"
 
-const Storage := preload("../../storage.gd")
+const _JResStorage := preload("../../storage.gd")
 
 
 func _init() -> void:
@@ -13,8 +13,8 @@ func _init() -> void:
 
 
 func to_json(object: Variant, ruleset: Dictionary) -> Variant:
-	var context: Graph = ruleset.context
-	var field: Field = ruleset.field
+	var context: _JResGraph = ruleset.context
+	var field: _JResField = ruleset.field
 	var path: String = ruleset.path
 	if not object is Resource:
 		report.fail(path, "Expected a registered resource.")
@@ -34,7 +34,7 @@ func to_json(object: Variant, ruleset: Dictionary) -> Variant:
 
 	if field != null:
 		if ruleset.automatic_resource_references and not object.is_built_in():
-			if not Storage.project_path(object.resource_path):
+			if not _JResStorage.project_path(object.resource_path):
 				report.fail(path, "Expected a project .jres resource.")
 				return null
 			return _make_reference(ResourceUID.path_to_uid(object.resource_path))
@@ -58,27 +58,27 @@ func to_json(object: Variant, ruleset: Dictionary) -> Variant:
 
 
 func from_json(json: Variant, ruleset: Dictionary) -> Variant:
-	var context: Graph = ruleset.context
-	var scope: Graph.FileScope = ruleset.scope
-	var owner: Graph.Record = ruleset.owner
+	var context: _JResGraph = ruleset.context
+	var scope: _JResGraph._JResFileScope = ruleset.scope
+	var owner: _JResGraph._JResRecord = ruleset.owner
 	var path: String = ruleset.path
-	if not json.get("$type") is String or not Profile.valid_id(json["$type"]):
+	if not json.get("$type") is String or not _JResProfile.valid_id(json["$type"]):
 		report.fail(path, "Invalid resource type.")
 		return -1
 	var object_class: StringName = json["$type"]
-	var definition: Profile.Definition = context._profile._types.get(object_class)
+	var definition: _JResProfile._JResDefinition = context._profile._types.get(object_class)
 	if definition == null:
 		report.fail(path, "Unknown resource type.")
 		return -1
 	var index := context._records.size()
-	var record := Graph.Record.new()
+	var record := _JResGraph._JResRecord.new()
 	record.definition = definition
 	record.location = path
 	context._records.append(record)
 	var count := 3 if owner == null else 1
 	if json.has("$id"):
 		var id: Variant = json["$id"]
-		if not Document.integer(id) or id <= 0 or scope.ids_to_objects.has(int(id)):
+		if not _JResDocument.integer(id) or id <= 0 or scope.ids_to_objects.has(int(id)):
 			report.fail(path, "Invalid or duplicate local ID.")
 			return -1
 		scope.ids_to_objects.set(int(id), index)
@@ -106,7 +106,7 @@ func from_json(json: Variant, ruleset: Dictionary) -> Variant:
 		return -1
 	if owner == null:
 		return index
-	var link := Graph.Link.new()
+	var link := _JResGraph._JResLink.new()
 	link.index = index
 	link.field = ruleset.field
 	link.path = path
@@ -119,19 +119,19 @@ func _make_reference(name: Variant) -> Dictionary:
 
 
 # Any-JSON's deferred reference pass runs after validation and allocation.
-func resolve_references(context: Graph, record: Graph.Record) -> void:
+func resolve_references(context: _JResGraph, record: _JResGraph._JResRecord) -> void:
 	for property in record.fields:
 		var field := record.definition.fields[property]
 		var value: Variant = _resolve_reference(record.fields[property], field, context)
 		if field.kind == TYPE_ARRAY:
-			value = Util.type_array(value, record.instance.get(property))
+			value = _JResUtil.type_array(value, record.instance.get(property))
 		elif field.kind == TYPE_DICTIONARY:
-			value = Util.type_dictionary(value, record.instance.get(property))
+			value = _JResUtil.type_dictionary(value, record.instance.get(property))
 		record.instance.set(property, value)
 
 
-func _resolve_reference(value: Variant, field: Field, context: Graph) -> Variant:
-	if value is Graph.Link:
+func _resolve_reference(value: Variant, field: _JResField, context: _JResGraph) -> Variant:
+	if value is _JResGraph._JResLink:
 		return context._records[value.index].instance
 	if field.kind == TYPE_ARRAY:
 		if field.element.kind == TYPE_OBJECT:

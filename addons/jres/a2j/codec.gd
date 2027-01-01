@@ -1,20 +1,20 @@
 @tool
 extends RefCounted
 
-const A2J := preload("a2j.gd")
-const Document := preload("document.gd")
-const Profile := preload("../profile.gd")
-const Report := preload("../report.gd")
+const _JResA2J := preload("a2j.gd")
+const _JResDocument := preload("document.gd")
+const _JResProfile := preload("../profile.gd")
+const _JResReport := preload("../report.gd")
 
 static var _raw_control := RegEx.create_from_string(r"[\x01-\x08\x0b\x0c\x0e-\x1f]")
 static var _vertical_tab := RegEx.create_from_string(r"(?<!\\)((?:\\\\)*+)\\v")
 
 
-static func encode(resource: Resource, profile: Profile, report: Report, link_files := false) -> Dictionary:
-	return A2J.new(Document.new(profile, report)).to_json(resource, link_files)
+static func encode(resource: Resource, profile: _JResProfile, report: _JResReport, link_files := false) -> Dictionary:
+	return _JResA2J.new(_JResDocument.new(profile, report)).to_json(resource, link_files)
 
 
-static func stringify(resource: Resource, profile: Profile, report: Report, link_files := false) -> String:
+static func stringify(resource: Resource, profile: _JResProfile, report: _JResReport, link_files := false) -> String:
 	var data := encode(resource, profile, report, link_files)
 	if report.error != OK:
 		return ""
@@ -37,12 +37,12 @@ static func _escape_controls(text: String) -> String:
 	return text
 
 
-static func decode(input: Variant, expected: Variant, profile: Profile, report: Report,
+static func decode(input: Variant, expected: Variant, profile: _JResProfile, report: _JResReport,
 		file: String = "", mode: int = ResourceLoader.CACHE_MODE_REUSE) -> Resource:
 	if not profile.is_valid():
 		report.fail("$", "Invalid allowlist.")
 		return null
-	var doc := Document.new(profile, report)
+	var doc := _JResDocument.new(profile, report)
 	var data: Variant
 	if input is String:
 		data = doc.parse(input)
@@ -52,6 +52,6 @@ static func decode(input: Variant, expected: Variant, profile: Profile, report: 
 		report.fail("$", "Expected a JSON document.")
 		return null
 	var definition := profile._expected(expected)
-	if not file.is_empty() and data.get("$type") is String and Profile.valid_id(data["$type"]):
+	if not file.is_empty() and data.get("$type") is String and _JResProfile.valid_id(data["$type"]):
 		definition = profile._types.get(data["$type"])
-	return A2J.new(doc, mode).from_json(data, definition, file)
+	return _JResA2J.new(doc, mode).from_json(data, definition, file)

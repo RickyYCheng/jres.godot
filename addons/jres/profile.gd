@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
 
-const Field := preload("a2j/field.gd")
+const _JResField := preload("a2j/field.gd")
 
 # A profile is built by the application, never by the input document.
 const MAX_DEPTH := 64
@@ -13,17 +13,17 @@ var max_bytes: int = 4194304
 var max_items: int = 100000
 var version: int = 1
 
-var _types: Dictionary[StringName, Definition] = {}
+var _types: Dictionary[StringName, _JResDefinition] = {}
 var _objects: Dictionary[StringName, Resource] = {}
 var _migrations: Dictionary[int, Callable] = {}
 var _valid := true
 
 
-class Definition:
+class _JResDefinition:
 	var id: StringName
 	var source: Script
 	var base: StringName
-	var fields: Dictionary[String, Field] = {}
+	var fields: Dictionary[String, _JResField] = {}
 	var validator: Callable
 
 	func matches(value: Resource) -> bool:
@@ -82,14 +82,14 @@ static func _script_type(source: Script) -> bool:
 
 
 static func _instantiable_base(type: StringName) -> bool:
-	return Field.data_class(type) and ClassDB.can_instantiate(type)
+	return _JResField.data_class(type) and ClassDB.can_instantiate(type)
 
 
 static func _native_type(type: StringName) -> bool:
 	return type != &"Resource" and _instantiable_base(type) and ClassDB.class_get_api_type(type) == ClassDB.API_CORE
 
 
-static func _properties(base: StringName, source: Script = null) -> Dictionary[String, Field]:
+static func _properties(base: StringName, source: Script = null) -> Dictionary[String, _JResField]:
 	var properties: Array[Dictionary] = []
 	if _native_type(base):
 		properties = ClassDB.class_get_property_list(base)
@@ -97,13 +97,13 @@ static func _properties(base: StringName, source: Script = null) -> Dictionary[S
 		for prop: Dictionary in source.get_script_property_list():
 			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 				properties.append(prop)
-	var result: Dictionary[String, Field] = {}
+	var result: Dictionary[String, _JResField] = {}
 	for prop in properties:
 		if not (prop.usage & PROPERTY_USAGE_STORAGE) or prop.usage & (PROPERTY_USAGE_INTERNAL | PROPERTY_USAGE_READ_ONLY):
 			continue
 		if prop.name in [&"script", &"resource_local_to_scene", &"resource_name", &"resource_path", &"resource_scene_unique_id", &"resource_priority"]:
 			continue
-		var field := Field.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
+		var field := _JResField.new(prop.type, prop.class_name, prop.hint, prop.hint_string)
 		if field.supported():
 			result[prop.name] = field
 	return result
@@ -120,7 +120,7 @@ func _register(id: StringName, source: Script, base: StringName, fields: Array) 
 		return _reject()
 	if source != null and _find_script(source) != null:
 		return _reject()
-	var definition := Definition.new()
+	var definition := _JResDefinition.new()
 	definition.id = id
 	definition.source = source
 	definition.base = base
@@ -174,21 +174,21 @@ func allow_reference(id: StringName, value: Resource) -> bool:
 	return true
 
 
-func _find_script(source: Script) -> Definition:
+func _find_script(source: Script) -> _JResDefinition:
 	for item in _types.values():
 		if item.source == source:
 			return item
 	return null
 
 
-func _definition(value: Resource) -> Definition:
+func _definition(value: Resource) -> _JResDefinition:
 	for item in _types.values():
 		if item.matches(value):
 			return item
 	return null
 
 
-func _expected(expected: Variant) -> Definition:
+func _expected(expected: Variant) -> _JResDefinition:
 	if expected is Script:
 		return _find_script(expected)
 	if typeof(expected) in [TYPE_STRING, TYPE_STRING_NAME]:

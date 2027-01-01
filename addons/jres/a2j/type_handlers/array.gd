@@ -10,9 +10,9 @@ func _init() -> void:
 
 
 func to_json(array: Variant, ruleset: Dictionary) -> Variant:
-	var context: Graph = ruleset.context
-	var field: Field = ruleset.field
-	var member: Field = field.element if field.kind == TYPE_ARRAY else field
+	var context: _JResGraph = ruleset.context
+	var field: _JResField = ruleset.field
+	var member: _JResField = field.element if field.kind == TYPE_ARRAY else field
 	if member.kind == TYPE_NIL and array.is_typed():
 		report.fail(ruleset.path, "Declare the array member type.")
 		return null
@@ -31,9 +31,9 @@ func from_json(json: Variant, ruleset: Dictionary) -> Variant:
 	if not json is Array:
 		report_error(0)
 		return null
-	var context: Graph = ruleset.context
-	var field: Field = ruleset.field
-	var member: Field = field.element if field.kind == TYPE_ARRAY else field
+	var context: _JResGraph = ruleset.context
+	var field: _JResField = ruleset.field
+	var member: _JResField = field.element if field.kind == TYPE_ARRAY else field
 	var result: Array = []
 	for value: Variant in json:
 		var path := "%s[%d]" % [ruleset.path, result.size()]

@@ -6,73 +6,76 @@ extends RefCounted
 ## Direct JSON and FileAccess API. Use the project's types unless a profile is supplied.
 const Profile := preload("profile.gd")
 const Report := preload("report.gd")
-const _Codec := preload("a2j/codec.gd")
-const _Settings := preload("settings.gd")
-const _Storage := preload("storage.gd")
+const _JResCodec := preload("a2j/codec.gd")
+const _JResSettings := preload("settings.gd")
+const _JResStorage := preload("storage.gd")
 
 
-static func from_native(resource: Resource, profile: Profile = null, report: Report = null) -> Dictionary:
+static func from_native(resource: Resource, profile: JRes.Profile = null, report: JRes.Report = null) -> Dictionary:
 	var output := _begin(report)
-	var data := _Codec.encode(resource, _rules(profile), output)
+	var data := _JResCodec.encode(resource, _rules(profile), output)
 	_finish(output, report)
 	return data
 
 
-static func to_native(data: Dictionary, expected: Variant, profile: Profile = null, report: Report = null) -> Resource:
+static func to_native(data: Dictionary, expected: Variant,
+		profile: JRes.Profile = null, report: JRes.Report = null) -> Resource:
 	var output := _begin(report)
-	var result := _Codec.decode(data, expected, _rules(profile), output)
+	var result := _JResCodec.decode(data, expected, _rules(profile), output)
 	_finish(output, report)
 	return result
 
 
-static func stringify(resource: Resource, profile: Profile = null, report: Report = null) -> String:
+static func stringify(resource: Resource, profile: JRes.Profile = null, report: JRes.Report = null) -> String:
 	var output := _begin(report)
-	var text := _Codec.stringify(resource, _rules(profile), output)
+	var text := _JResCodec.stringify(resource, _rules(profile), output)
 	_finish(output, report)
 	return text
 
 
-static func parse(text: String, expected: Variant, profile: Profile = null, report: Report = null) -> Resource:
+static func parse(text: String, expected: Variant,
+		profile: JRes.Profile = null, report: JRes.Report = null) -> Resource:
 	var output := _begin(report)
-	var result := _Codec.decode(text, expected, _rules(profile), output)
+	var result := _JResCodec.decode(text, expected, _rules(profile), output)
 	_finish(output, report)
 	return result
 
 
-static func save(resource: Resource, path: String, profile: Profile = null, report: Report = null) -> Error:
+static func save(resource: Resource, path: String, profile: JRes.Profile = null, report: JRes.Report = null) -> Error:
 	var output := _begin(report)
-	var text := _Codec.stringify(resource, _rules(profile), output)
+	var text := _JResCodec.stringify(resource, _rules(profile), output)
 	if output.error == OK:
-		_Storage.write(path, text, output)
+		_JResStorage.write(path, text, output)
 	_finish(output, report)
 	return output.error
 
 
-static func load(path: String, expected: Variant, profile: Profile = null, report: Report = null) -> Resource:
+static func load(path: String, expected: Variant,
+		profile: JRes.Profile = null, report: JRes.Report = null) -> Resource:
 	var output := _begin(report)
 	var rules := _rules(profile)
 	var result: Resource
 	if not rules.is_valid() or rules._expected(expected) == null:
 		output.fail("$", "Invalid allowlist or expected type.")
 	else:
-		var text := _Storage.read(path, rules.max_bytes, output)
+		var text := _JResStorage.read(path, rules.max_bytes, output)
 		if output.error == OK:
-			result = _Codec.decode(text, expected, rules, output)
+			result = _JResCodec.decode(text, expected, rules, output)
 	_finish(output, report)
 	return result
 
 
-static func _rules(profile: Profile) -> Profile:
-	return profile if profile != null else _Settings.profile()
+static func _rules(profile: JRes.Profile) -> JRes.Profile:
+	return profile if profile != null else _JResSettings.profile()
 
 
-static func _begin(report: Report) -> Report:
+static func _begin(report: JRes.Report) -> JRes.Report:
 	if report == null:
-		return Report.new()
+		return JRes.Report.new()
 	report.reset()
 	return report
 
 
-static func _finish(output: Report, report: Report) -> void:
+static func _finish(output: JRes.Report, report: JRes.Report) -> void:
 	if report == null and output.error != OK:
 		push_error(str(output))

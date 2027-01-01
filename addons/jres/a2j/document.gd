@@ -2,13 +2,13 @@
 extends RefCounted
 
 ## Bound work before building objects. A shared budget covers all referenced files.
-const Profile := preload("../profile.gd")
-const Report := preload("../report.gd")
+const _JResProfile := preload("../profile.gd")
+const _JResReport := preload("../report.gd")
 const EXACT_INT := 9007199254740991
 const FORMAT := 1
 
-var profile: Profile
-var report: Report
+var profile: _JResProfile
+var report: _JResReport
 var bytes_left: int
 var items_left: int
 var _text: String
@@ -17,7 +17,7 @@ var _number := RegEx.create_from_string(r"\G-?(?:0|[1-9][0-9]*+)(?:\.[0-9]++)?(?
 var _string := RegEx.create_from_string(r'\G"(?:[^"\\\x00-\x1f]++|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*+"')
 
 
-func _init(rules: Profile, output: Report) -> void:
+func _init(rules: _JResProfile, output: _JResReport) -> void:
 	profile = rules
 	report = output
 	bytes_left = rules.max_bytes

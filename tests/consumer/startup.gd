@@ -26,8 +26,26 @@ func _ready() -> void:
 	var from_text := JRes.parse(JRes.stringify(SHARED), JResHit) as JResHit
 	_check(from_text != null and from_text.power == SHARED.power, "direct conversion")
 	_check(not ResourceLoader.exists("user://external.jres"), "user data kept separate")
+	_check_host_types()
 	print("JRES_CONSUMER ", "FAILED" if _failed else "PASSED")
 	get_tree().quit(1 if _failed else 0)
+
+
+func _check_host_types() -> void:
+	var host := load("res://host_Report.gd") as GDScript
+	var rules: JRes.Profile = JRes.Profile.new()
+	var report: JRes.Report = JRes.Report.new()
+	_check(host != null and host.get_global_name() == &"Report" and rules.allow_type(host, ["score"]),
+			"host Report is a distinct resource type")
+	if _failed:
+		return
+	var data := {"$version": 1, "$schema": 1, "$type": "Report", "score": 42}
+	var resource := JRes.to_native(data, host, rules, report)
+	_check(report.error == OK and resource != null and resource.get_script() == host
+			and JRes.from_native(resource, rules, report) == data, "host Report round trip")
+	data.score = "invalid"
+	_check(JRes.to_native(data, host, rules, report) == null and report.error != OK
+			and report.path == "$.score", "JRes.Report describes errors in the host Report")
 
 
 func _check(condition: bool, label: String) -> void:

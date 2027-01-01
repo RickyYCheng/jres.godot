@@ -3,6 +3,13 @@ extends SceneTree
 # Run each stage in a clean project with the same Godot executable as this script.
 const MODES := ["create", "reopen", "edit", "verify", "config", "native", "native-reopen",
 		"inheritance", "inheritance-reopen"]
+# A host's global classes take precedence over bare types in GDScript annotations.
+const HOST_TYPES := [
+	"Report", "Profile", "Document", "Definition", "Graph", "Field", "Storage", "Settings",
+	"Config", "Loader", "Saver", "Record", "FileScope", "Link", "FileLinks", "Codec", "Numbers",
+	"TypeHandler", "A2J", "Util", "ArrayTypeHandler", "DictionaryTypeHandler", "VectorTypeHandler",
+	"PackedArrayTypeHandler", "MiscTypeHandler", "ObjectTypeHandler", "ReferenceTypeHandler",
+]
 const NATIVE_CHECK := """extends Node
 
 const SHAPE := preload("res://circle.jres")
@@ -87,6 +94,11 @@ func _install(folder: String, editor: bool) -> bool:
 			return false
 	if not _copy("res://tests/consumer", folder):
 		return false
+	for type: String in HOST_TYPES:
+		for name: String in [type, "_" + type]:
+			var base := "Resource\n\n@export var score: int" if name == "Report" else "RefCounted"
+			if not _write(folder.path_join("host_%s.gd" % name), "class_name %s\nextends %s\n" % [name, base]):
+				return false
 	var settings := ConfigFile.new()
 	if settings.load("res://project.godot") != OK:
 		return false

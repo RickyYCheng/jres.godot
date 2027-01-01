@@ -184,7 +184,7 @@ godot --headless --script res://tests/run.gd
 
 运行一组测试例如 `godot --headless --script res://tests/run.gd -- ownership`。测试运行器会检查用例数量、脚本错误和通过状态。
 
-使用同一个 Godot 程序运行独立安装、移动文件和原生读写验证。加上 `-- --with-editor` 可在有图形环境的桌面上运行编辑器验证。
+独立安装验证使用声明了 `Report`、`Profile` 等常见全局类名的工程，同时检查移动文件和原生读写。加上 `-- --with-editor` 可在有图形环境的桌面上运行编辑器验证。
 
 ```sh
 godot --headless --script res://tools/verify.gd

@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
 
-const Profile := preload("profile.gd")
+const _JResProfile := preload("profile.gd")
 const TYPES := "jres/types"
 
 
@@ -33,8 +33,8 @@ static func base_type(type: StringName, parents: Dictionary, stop_at: StringName
 
 
 ## Read only trusted project settings. No path or class lookup comes from a .jres file.
-static func profile() -> Profile:
-	var result := Profile.new()
+static func profile() -> _JResProfile:
+	var result := _JResProfile.new()
 	var types: Variant = ProjectSettings.get_setting(TYPES, {})
 	if not types is Dictionary:
 		result._reject()
@@ -45,7 +45,7 @@ static func profile() -> Profile:
 		if typeof(id) not in [TYPE_STRING, TYPE_STRING_NAME] or typeof(fields) not in [TYPE_ARRAY, TYPE_PACKED_STRING_ARRAY]:
 			result._reject()
 			return result
-		if Profile._native_type(id):
+		if _JResProfile._native_type(id):
 			result.allow_builtin(id, Array(fields))
 		elif paths.has(id):
 			var source := ResourceLoader.load(paths[id], "GDScript") as GDScript

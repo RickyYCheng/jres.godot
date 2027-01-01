@@ -56,7 +56,7 @@ func from_json(json: Variant, _ruleset: Dictionary) -> Variant:
 	value = value as Array
 
 	# Check & throw error if "value" contains anything not a number.
-	if not Util.is_number_array(value):
+	if not _JResUtil.is_number_array(value):
 		report_error(2)
 		return null
 

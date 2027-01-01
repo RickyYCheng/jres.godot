@@ -3,19 +3,19 @@
 extends RefCounted
 
 # Adapted from Any-JSON 2.0.1. Handler errors belong to one conversion only.
-const Util := preload("../a2j_util.gd")
-const Graph := preload("../graph.gd")
-const Field := preload("../field.gd")
-const Document := preload("../document.gd")
-const Profile := preload("../../profile.gd")
-const Report := preload("../../report.gd")
+const _JResUtil := preload("../a2j_util.gd")
+const _JResGraph := preload("../graph.gd")
+const _JResField := preload("../field.gd")
+const _JResDocument := preload("../document.gd")
+const _JResProfile := preload("../../profile.gd")
+const _JResReport := preload("../../report.gd")
 
 @abstract func to_json(value: Variant, ruleset: Dictionary) -> Variant
 @abstract func from_json(value: Variant, ruleset: Dictionary) -> Variant
 
 var error_strings: Array[String] = []
 var init_data: Dictionary = {}
-var report: Report
+var report: _JResReport
 var location: String
 
 

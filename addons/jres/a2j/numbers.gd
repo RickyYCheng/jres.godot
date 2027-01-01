@@ -1,8 +1,8 @@
 @tool
 extends RefCounted
 
-const Document := preload("document.gd")
-const Report := preload("../report.gd")
+const _JResDocument := preload("document.gd")
+const _JResReport := preload("../report.gd")
 const _SIZE := {
 	TYPE_VECTOR2: 2, TYPE_VECTOR2I: 2, TYPE_VECTOR3: 3, TYPE_VECTOR3I: 3,
 	TYPE_VECTOR4: 4, TYPE_VECTOR4I: 4, TYPE_COLOR: 4, TYPE_RECT2: 4, TYPE_RECT2I: 4,
@@ -18,22 +18,22 @@ const _INT32 := [TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_VECTOR4I, TYPE_RECT2I]
 
 
 static func write_int(value: int) -> Variant:
-	if value < -Document.EXACT_INT or value > Document.EXACT_INT:
+	if value < -_JResDocument.EXACT_INT or value > _JResDocument.EXACT_INT:
 		return {"$i64": str(value)}
 	return value
 
 
 static func read_int(value: Variant) -> Variant:
-	if Document.integer(value):
+	if _JResDocument.integer(value):
 		return int(value)
 	if value is Dictionary and value.size() == 1 and value.get("$i64") is String:
 		var decimal: String = value["$i64"]
-		if Document.decimal_integer(decimal):
+		if _JResDocument.decimal_integer(decimal):
 			return decimal.to_int()
 	return null
 
 
-static func primitive(value: Variant, kind: int, report: Report, path: String) -> Variant:
+static func primitive(value: Variant, kind: int, report: _JResReport, path: String) -> Variant:
 	match kind:
 		TYPE_NIL:
 			if value == null:
@@ -52,7 +52,7 @@ static func primitive(value: Variant, kind: int, report: Report, path: String) -
 	return null
 
 
-static func valid_parts(value: Variant, kind: int, report: Report, path: String) -> bool:
+static func valid_parts(value: Variant, kind: int, report: _JResReport, path: String) -> bool:
 	if kind in [TYPE_STRING_NAME, TYPE_NODE_PATH]:
 		return value is String or report.fail(path, "Expected a string.")
 	if _BYTES.has(kind):
@@ -72,7 +72,7 @@ static func valid_parts(value: Variant, kind: int, report: Report, path: String)
 		var item: Variant = value[i]
 		var valid: bool
 		if kind in _INT32:
-			valid = Document.integer(item) and item >= -2147483648 and item <= 2147483647
+			valid = _JResDocument.integer(item) and item >= -2147483648 and item <= 2147483647
 		else:
 			valid = (item is int or item is float) and is_finite(item)
 			if valid and kind != TYPE_PACKED_FLOAT64_ARRAY:

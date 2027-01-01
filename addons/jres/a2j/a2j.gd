@@ -2,15 +2,15 @@
 extends "graph.gd"
 
 # Private adaptation of Any-JSON 2.0.1 (858ec3f). Each operation owns its state.
-const Numbers := preload("numbers.gd")
-const TypeHandler := preload("type_handlers/a2j_type_handler.gd")
-const ArrayTypeHandler := preload("type_handlers/array.gd")
-const DictionaryTypeHandler := preload("type_handlers/dictionary.gd")
-const VectorTypeHandler := preload("type_handlers/vector.gd")
-const PackedArrayTypeHandler := preload("type_handlers/packed_array.gd")
-const MiscTypeHandler := preload("type_handlers/misc.gd")
-const ObjectTypeHandler := preload("type_handlers/object.gd")
-const ReferenceTypeHandler := preload("type_handlers/reference.gd")
+const _JResNumbers := preload("numbers.gd")
+const _JResTypeHandler := preload("type_handlers/a2j_type_handler.gd")
+const _JResArrayTypeHandler := preload("type_handlers/array.gd")
+const _JResDictionaryTypeHandler := preload("type_handlers/dictionary.gd")
+const _JResVectorTypeHandler := preload("type_handlers/vector.gd")
+const _JResPackedArrayTypeHandler := preload("type_handlers/packed_array.gd")
+const _JResMiscTypeHandler := preload("type_handlers/misc.gd")
+const _JResObjectTypeHandler := preload("type_handlers/object.gd")
+const _JResReferenceTypeHandler := preload("type_handlers/reference.gd")
 
 ## Primitive types that do not require handlers.
 const primitive_types: Array[Variant.Type] = [
@@ -21,15 +21,15 @@ const primitive_types: Array[Variant.Type] = [
 	TYPE_STRING,
 ]
 
-var _vector_type_handler := VectorTypeHandler.new()
-var _packed_array_type_handler := PackedArrayTypeHandler.new()
-var _misc_type_handler := MiscTypeHandler.new()
-var _object_type_handler := ObjectTypeHandler.new()
-var _array_type_handler := ArrayTypeHandler.new()
-var _dictionary_type_handler := DictionaryTypeHandler.new()
+var _vector_type_handler := _JResVectorTypeHandler.new()
+var _packed_array_type_handler := _JResPackedArrayTypeHandler.new()
+var _misc_type_handler := _JResMiscTypeHandler.new()
+var _object_type_handler := _JResObjectTypeHandler.new()
+var _array_type_handler := _JResArrayTypeHandler.new()
+var _dictionary_type_handler := _JResDictionaryTypeHandler.new()
 ## TypeHandlers that can be used.
-var type_handlers: Dictionary[String, TypeHandler] = {
-	'A2JRef': ReferenceTypeHandler.new(),
+var type_handlers: Dictionary[String, _JResTypeHandler] = {
+	'A2JRef': _JResReferenceTypeHandler.new(),
 	'Obj': _object_type_handler, 'Object': _object_type_handler,
 	'Array': _array_type_handler,
 	'Dictionary': _dictionary_type_handler,
@@ -57,7 +57,7 @@ var type_handlers: Dictionary[String, TypeHandler] = {
 var _process_next_pass_functions: Array[Callable] = []
 
 
-func _init(document: Document, mode: int = ResourceLoader.CACHE_MODE_REUSE) -> void:
+func _init(document: _JResDocument, mode: int = ResourceLoader.CACHE_MODE_REUSE) -> void:
 	super(document, mode)
 	for handler in type_handlers.values():
 		handler.report = _report
@@ -69,20 +69,20 @@ func to_json(value: Resource, link_files: bool) -> Dictionary:
 		_report.fail("$", "Invalid resource or allowlist.")
 		return {}
 	if link_files:
-		_file_links = FileLinks.WRITE
+		_file_links = _JResFileLinks.WRITE
 	var result: Variant = _to_json(value, null, "$", 0)
 	if _report.error != OK or not result is Dictionary:
 		return {}
-	var data := {"$version": Document.FORMAT, "$schema": _profile.version}
+	var data := {"$version": _JResDocument.FORMAT, "$schema": _profile.version}
 	data.merge(result)
 	# Validate the final document once local IDs have been assigned.
-	_document = Document.new(_profile, _report)
+	_document = _JResDocument.new(_profile, _report)
 	if not _document.plain(data) or not check(data, _profile._definition(value)):
 		return {}
 	return data
 
 
-func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant:
+func _to_json(value: Variant, field: _JResField, path: String, depth: int) -> Variant:
 	if not _document.tick(depth, path):
 		return null
 	var kind := typeof(value)
@@ -100,9 +100,9 @@ func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant
 		_report.fail(path, "Value does not match the declared type.")
 		return null
 	if kind in primitive_types:
-		return Numbers.write_int(value) if kind == TYPE_INT else value
+		return _JResNumbers.write_int(value) if kind == TYPE_INT else value
 	var type := type_string(kind)
-	var handler: TypeHandler = type_handlers.get(type)
+	var handler: _JResTypeHandler = type_handlers.get(type)
 	if handler == null:
 		_report.fail(path, "Unsupported field type.")
 		return null
@@ -111,7 +111,7 @@ func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant
 		return null
 	handler.location = path
 	var ruleset := {"context": self, "field": field, "path": path, "depth": depth,
-			"automatic_resource_references": _file_links == FileLinks.WRITE, "property_reference_values": _profile._objects}
+			"automatic_resource_references": _file_links == _JResFileLinks.WRITE, "property_reference_values": _profile._objects}
 	var result: Variant = handler.to_json(value, ruleset)
 	if _report.error != OK or kind in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
 		return result
@@ -119,7 +119,7 @@ func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant
 	return result.v
 
 
-func from_json(data: Dictionary, expected: Profile.Definition, file: String) -> Resource:
+func from_json(data: Dictionary, expected: _JResProfile._JResDefinition, file: String) -> Resource:
 	if not check(data, expected, file):
 		return null
 	# No Resource is constructed before the complete graph passes validation.
@@ -136,7 +136,8 @@ func from_json(data: Dictionary, expected: Profile.Definition, file: String) -> 
 	return _call_next_pass_functions()
 
 
-func _from_json(value: Variant, field: Field, scope: FileScope, owner: Record, path: String, depth: int) -> Variant:
+func _from_json(value: Variant, field: _JResField, scope: _JResFileScope,
+		owner: _JResRecord, path: String, depth: int) -> Variant:
 	if depth > _profile.max_depth:
 		_report.fail(path, "Nesting limit exceeded.")
 		return null
@@ -146,7 +147,7 @@ func _from_json(value: Variant, field: Field, scope: FileScope, owner: Record, p
 		if kind == TYPE_DICTIONARY and value.has("$i64"):
 			kind = TYPE_INT
 	if kind in primitive_types:
-		return Numbers.primitive(value, kind, _report, path)
+		return _JResNumbers.primitive(value, kind, _report, path)
 	var type := type_string(kind)
 	if kind == TYPE_OBJECT:
 		if value == null and field != null:
@@ -156,10 +157,10 @@ func _from_json(value: Variant, field: Field, scope: FileScope, owner: Record, p
 			return null
 		type = "A2JRef" if field != null and value.has("$ref") else "Obj"
 	elif kind not in [TYPE_ARRAY, TYPE_DICTIONARY]:
-		if not Numbers.valid_parts(value, kind, _report, path):
+		if not _JResNumbers.valid_parts(value, kind, _report, path):
 			return null
 		if kind >= TYPE_PACKED_BYTE_ARRAY and value is String:
-			_document.items_left -= Numbers.packed_count(value, kind)
+			_document.items_left -= _JResNumbers.packed_count(value, kind)
 			if _document.items_left < 0:
 				_report.fail(path, "Packed array exceeds the item limit.")
 				return null
@@ -168,7 +169,7 @@ func _from_json(value: Variant, field: Field, scope: FileScope, owner: Record, p
 		if kind in [TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_VECTOR4I]:
 			tag = "VectorI"
 		value = {".t": tag, "v": value}
-	var handler: TypeHandler = type_handlers.get(type)
+	var handler: _JResTypeHandler = type_handlers.get(type)
 	if handler == null:
 		_report.fail(path, "Unsupported field type.")
 		return null

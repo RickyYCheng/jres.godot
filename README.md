@@ -184,7 +184,7 @@ godot --headless --script res://tests/run.gd
 
 To run one group, use `godot --headless --script res://tests/run.gd -- ownership`. The runner fails on script errors, missing tests, and failed assertions.
 
-Run the standalone installation, file move, and loading checks with the same Godot executable. Add `-- --with-editor` to run the graphical checks on a desktop with a display.
+The verification runner tests a standalone installation in a project that declares its own `Report`, `Profile`, and other common class names. It also checks file moves and loading. Add `-- --with-editor` to run the graphical checks on a desktop with a display.
 
 ```sh
 godot --headless --script res://tools/verify.gd

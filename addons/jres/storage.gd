@@ -1,7 +1,7 @@
 @tool
 extends RefCounted
 
-const Report := preload("report.gd")
+const _JResReport := preload("report.gd")
 
 
 static func project_path(path: String) -> bool:
@@ -29,7 +29,7 @@ static func reference_path(ref: String) -> String:
 	return ref if project_path(ref) else ""
 
 
-static func read(path: String, limit: int, report: Report) -> String:
+static func read(path: String, limit: int, report: _JResReport) -> String:
 	if path.get_extension().to_lower() != "jres":
 		report.fail("$", "Expected a .jres file.", ERR_INVALID_PARAMETER)
 		return ""
@@ -56,7 +56,7 @@ static func read(path: String, limit: int, report: Report) -> String:
 	return text
 
 
-static func write(path: String, text: String, report: Report) -> Error:
+static func write(path: String, text: String, report: _JResReport) -> Error:
 	if path.get_extension().to_lower() != "jres" or text.is_empty():
 		report.fail("$", "Expected a .jres file and valid text.", ERR_INVALID_PARAMETER)
 		return report.error

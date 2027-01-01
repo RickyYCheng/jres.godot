@@ -11,9 +11,9 @@ func _init() -> void:
 
 
 func to_json(dict: Variant, ruleset: Dictionary) -> Variant:
-	var context: Graph = ruleset.context
-	var field: Field = ruleset.field
-	var member: Field = field.element if field.kind == TYPE_DICTIONARY else field
+	var context: _JResGraph = ruleset.context
+	var field: _JResField = ruleset.field
+	var member: _JResField = field.element if field.kind == TYPE_DICTIONARY else field
 	var key_kind: int = field.key.kind if field.kind == TYPE_DICTIONARY else TYPE_NIL
 	if key_kind == TYPE_NIL and member.kind == TYPE_NIL and dict.is_typed():
 		report.fail(ruleset.path, "Declare the dictionary member types.")
@@ -39,9 +39,9 @@ func from_json(json: Variant, ruleset: Dictionary) -> Variant:
 	if not json is Dictionary:
 		report_error(0)
 		return null
-	var context: Graph = ruleset.context
-	var field: Field = ruleset.field
-	var member: Field = field.element if field.kind == TYPE_DICTIONARY else field
+	var context: _JResGraph = ruleset.context
+	var field: _JResField = ruleset.field
+	var member: _JResField = field.element if field.kind == TYPE_DICTIONARY else field
 	var key_kind: int = field.key.kind if field.kind == TYPE_DICTIONARY else TYPE_NIL
 	var result := {}
 	for source_key: String in json:
@@ -53,7 +53,7 @@ func from_json(json: Variant, ruleset: Dictionary) -> Variant:
 			return null
 		# Decode only the key type declared by the trusted property.
 		if key_kind == TYPE_INT:
-			if not Document.decimal_integer(key):
+			if not _JResDocument.decimal_integer(key):
 				report.fail(ruleset.path, "Invalid integer key.")
 				return null
 			key = key.to_int()

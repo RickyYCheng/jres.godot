@@ -95,31 +95,31 @@ func from_json(json: Variant, _ruleset: Dictionary) -> Variant:
 			return NodePath(value)
 		'Color':
 			if value is not Array or value.size() != 4: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Color(value[0], value[1], value[2], value[3])
 		'Plane':
 			if value is not Array or value.size() != 4: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Plane(Vector3(value[0], value[1], value[2]), value[3])
 		'Quaternion':
 			if value is not Array or value.size() != 4: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Quaternion(value[0], value[1], value[2], value[3])
 		'Rect2':
 			if value is not Array or value.size() != 4: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Rect2(value[0], value[1], value[2], value[3])
 		'Rect2i':
 			if value is not Array or value.size() != 4: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Rect2i(int(value[0]), int(value[1]), int(value[2]), int(value[3]))
 		'AABB':
 			if value is not Array or value.size() != 6: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return AABB(Vector3(value[0], value[1], value[2]), Vector3(value[3], value[4], value[5]))
 		'Basis':
 			if value is not Array or value.size() != 9: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Basis(
 				Vector3(value[0], value[1], value[2]),
 				Vector3(value[3], value[4], value[5]),
@@ -127,7 +127,7 @@ func from_json(json: Variant, _ruleset: Dictionary) -> Variant:
 			)
 		'Transform2D':
 			if value is not Array or value.size() != 6: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Transform2D(
 				Vector2(value[0], value[1]),
 				Vector2(value[2], value[3]),
@@ -135,7 +135,7 @@ func from_json(json: Variant, _ruleset: Dictionary) -> Variant:
 			)
 		'Transform3D':
 			if value is not Array or value.size() != 12: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Transform3D(
 				Vector3(value[0], value[1], value[2]),
 				Vector3(value[3], value[4], value[5]),
@@ -144,7 +144,7 @@ func from_json(json: Variant, _ruleset: Dictionary) -> Variant:
 			)
 		'Projection':
 			if value is not Array or value.size() != 16: report_error(1); return null
-			if not Util.is_number_array(value): report_error(1); return null
+			if not _JResUtil.is_number_array(value): report_error(1); return null
 			return Projection(
 				Vector4(value[0], value[1], value[2], value[3]),
 				Vector4(value[4], value[5], value[6], value[7]),

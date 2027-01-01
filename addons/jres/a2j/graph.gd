@@ -2,31 +2,31 @@
 @abstract
 extends RefCounted
 
-const Document := preload("document.gd")
-const Field := preload("field.gd")
-const Profile := preload("../profile.gd")
-const Report := preload("../report.gd")
-const Storage := preload("../storage.gd")
+const _JResDocument := preload("document.gd")
+const _JResField := preload("field.gd")
+const _JResProfile := preload("../profile.gd")
+const _JResReport := preload("../report.gd")
+const _JResStorage := preload("../storage.gd")
 
-enum FileLinks { NONE, WRITE, READ }
+enum _JResFileLinks { NONE, WRITE, READ }
 
 # Indices keep even malformed cyclic inputs from creating reference-counted cycles.
-class Link:
+class _JResLink:
 	var index := -1
 	var id: int
-	var field: Field
+	var field: _JResField
 	var path: String
 
 
-class FileScope:
+class _JResFileScope:
 	var ids_to_objects: Dictionary[int, int] = {}
-	var pending: Array[Link] = []
+	var pending: Array[_JResLink] = []
 
 
-class Record:
-	var definition: Profile.Definition
+class _JResRecord:
+	var definition: _JResProfile._JResDefinition
 	var fields: Dictionary = {}
-	var edges: Array[Link] = []
+	var edges: Array[_JResLink] = []
 	var location: String
 	var state := 0
 	var file: String
@@ -36,36 +36,37 @@ class Record:
 
 # Per-conversion state shared with the Any-JSON handlers.
 var _process_data: Dictionary = {}
-var _document: Document
-var _profile: Profile
-var _report: Report
+var _document: _JResDocument
+var _profile: _JResProfile
+var _report: _JResReport
 var _mode: int
-var _file_links := FileLinks.NONE
-var _records: Array[Record] = []
+var _file_links := _JResFileLinks.NONE
+var _records: Array[_JResRecord] = []
 var _files: Dictionary[String, int] = {}
 var _order: Array[int] = []
 
 
-func _init(document: Document, mode: int = ResourceLoader.CACHE_MODE_REUSE) -> void:
+func _init(document: _JResDocument, mode: int = ResourceLoader.CACHE_MODE_REUSE) -> void:
 	_document = document
 	_profile = document.profile
 	_report = document.report
 	_mode = mode
 
 
-@abstract func _to_json(value: Variant, field: Field, path: String, depth: int) -> Variant
-@abstract func _from_json(value: Variant, field: Field, scope: FileScope, owner: Record, path: String, depth: int) -> Variant
+@abstract func _to_json(value: Variant, field: _JResField, path: String, depth: int) -> Variant
+@abstract func _from_json(value: Variant, field: _JResField, scope: _JResFileScope,
+		owner: _JResRecord, path: String, depth: int) -> Variant
 
 
-func check(data: Variant, expected: Profile.Definition, file: String = "") -> bool:
+func check(data: Variant, expected: _JResProfile._JResDefinition, file: String = "") -> bool:
 	if not _profile.is_valid() or not data is Dictionary or not data.get("$type") is String:
 		return _report.fail("$", "Invalid document or allowlist.")
 	if expected == null or expected.id != data["$type"]:
 		return _report.fail("$", "Unexpected root type.")
 	if not file.is_empty():
-		if not Storage.project_path(file):
+		if not _JResStorage.project_path(file):
 			return _report.fail("$", "Invalid project resource path.")
-		_file_links = FileLinks.READ
+		_file_links = _JResFileLinks.READ
 		_files[file] = 0
 	if _root(data, "$", 0) < 0:
 		return false
@@ -77,7 +78,7 @@ func _root(data: Dictionary, path: String, depth: int) -> int:
 	var upgraded := _document.upgrade(data)
 	if _report.error != OK:
 		return -1
-	var scope := FileScope.new()
+	var scope := _JResFileScope.new()
 	var index: int = _from_json(upgraded, null, scope, null, path, depth)
 	if index < 0:
 		return -1
@@ -94,7 +95,7 @@ func _bound(value: Resource, path: String) -> int:
 	if definition == null:
 		_report.fail(path, "Referenced type not allowed.")
 		return -1
-	var record := Record.new()
+	var record := _JResRecord.new()
 	record.definition = definition
 	record.location = path
 	record.instance = value
@@ -103,7 +104,7 @@ func _bound(value: Resource, path: String) -> int:
 
 
 func _project_file(ref: String, path: String, depth: int) -> int:
-	var file := Storage.reference_path(ref)
+	var file := _JResStorage.reference_path(ref)
 	if file.is_empty():
 		_report.fail(path, "Invalid project .jres reference.")
 		return -1
@@ -115,7 +116,7 @@ func _project_file(ref: String, path: String, depth: int) -> int:
 			_files[file] = _bound(cached, path)
 			return _files[file]
 	# All referenced files share this operation's limits and allowlist.
-	var text := Storage.read(file, _document.bytes_left, _report)
+	var text := _JResStorage.read(file, _document.bytes_left, _report)
 	if _report.error != OK:
 		return -1
 	var data: Variant = _document.parse(text)
@@ -152,7 +153,7 @@ func _visit(index: int, depth: int) -> bool:
 	return true
 
 
-func _cache(record: Record) -> bool:
+func _cache(record: _JResRecord) -> bool:
 	if _mode == ResourceLoader.CACHE_MODE_IGNORE_DEEP:
 		record.instance.set_path_cache(record.file)
 		return true
