@@ -14,7 +14,9 @@ var items_left: int
 var _text: String
 var _pos: int
 var _number := RegEx.create_from_string(r"\G-?(?:0|[1-9][0-9]*+)(?:\.[0-9]++)?(?:[eE][+-]?[0-9]++)?")
-var _string := RegEx.create_from_string(r'\G"(?:[^"\\\x00-\x1f]++|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*+"')
+# Godot replaces U+0000 with U+FFFD. Reject the escape but preserve literal backslashes.
+var _string := RegEx.create_from_string(r'\G"(?:[^"\\\x00-\x1f]++|\\(?:["\\/bfnrt]|u(?!0000)[0-9a-fA-F]{4}))*+"')
+var _decoder := JSON.new()
 
 
 func _init(rules: _JResProfile, output: _JResReport) -> void:
@@ -71,10 +73,10 @@ func _read_string() -> Variant:
 	var inner := _text.substr(start + 1, _pos - start - 2)
 	if "\\" not in inner:
 		return inner
-	var decoded: Variant = JSON.parse_string(token.get_string())
-	if not decoded is String:
+	# JSON.parse reports malformed surrogate pairs without logging the input.
+	if _decoder.parse(token.get_string()) != OK or not _decoder.data is String:
 		return _invalid()
-	return decoded
+	return _decoder.data
 
 
 func _value(depth: int) -> Variant:

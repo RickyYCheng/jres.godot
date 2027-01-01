@@ -49,6 +49,22 @@ func test_json_control_characters_and_literal_backslashes() -> void:
 	expect_not_equal(report.error, OK)
 
 
+func test_unicode_escapes_must_decode_without_replacement() -> void:
+	var profile := JRes.Profile.new()
+	expect_true(profile.allow_type(JResCombo, ["title"]))
+	var report := JRes.Report.new()
+	var text := '{"$version":1,"$schema":1,"$type":"JResCombo","title":"%s"}'
+	for escaped: String in [r"a\u0000b", r"\\\u0000", r"\uD83D", r"\uDE0C"]:
+		expect_null(JRes.parse(text % escaped, JResCombo, profile, report))
+		expect_not_equal(report.error, OK)
+	var valid := text % r"\\u0000 \uFFFD \uD83D\uDE0C"
+	var combo := JRes.parse(valid, JResCombo, profile, report) as JResCombo
+	expect_not_null(combo)
+	expect_equal(report.error, OK)
+	if combo:
+		expect_equal(combo.title, "\\u0000 \uFFFD 😌")
+
+
 func test_nested_aliased_and_sparse() -> void:
 	var profile := F.rules()
 	var original := F.combo()
