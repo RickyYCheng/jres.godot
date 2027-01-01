@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 extends VestTest
 
 const Values := preload("fixtures/native_values.gd")

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 extends SceneTree
 
 # Run each stage in a clean project with the same Godot executable as this script.

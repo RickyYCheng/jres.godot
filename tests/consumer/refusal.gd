@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 extends Node
 
 # Run only in an isolated copy. The engine is expected to reject all three loads.

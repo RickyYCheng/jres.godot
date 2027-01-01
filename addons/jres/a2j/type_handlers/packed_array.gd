@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2025 PhosXD & contributors
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 ## Handles serialization for various packed array types.
 ## [br][br][b]Types:[/b]
 ## [br]- PackedByteArray

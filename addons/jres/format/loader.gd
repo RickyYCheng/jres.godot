@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 @tool
 @icon("res://addons/jres/icons/jres_format_loader.svg")
 class_name JResFormatLoader

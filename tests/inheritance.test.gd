@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 extends VestTest
 
 const GROUP := ["primary", "effects", "lookup", "shapes", "by_name"]

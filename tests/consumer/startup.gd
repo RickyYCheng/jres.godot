@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 extends Node
 
 # This must be parsed before _ready(), without an autoload or runtime registration.

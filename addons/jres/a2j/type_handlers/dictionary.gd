@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2025 PhosXD & contributors
+# SPDX-FileCopyrightText: 2026 RickyYCheng
+# SPDX-License-Identifier: MIT
+
 ## Handles serialization for the Dictionary type.
 @tool
 extends "a2j_type_handler.gd"
