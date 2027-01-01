@@ -4,6 +4,7 @@ config_version=5
 [application]
 
 config/name="JRes"
+config/tags=PackedStringArray("addon")
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [editor_plugins]
