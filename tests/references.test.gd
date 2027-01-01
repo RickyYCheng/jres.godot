@@ -74,8 +74,14 @@ func test_cycles_and_aliases_through_typed_containers_in_a_save_file() -> void:
 		expect_true(is_same(copy, embedded.links[&"parent"]))
 		expect_true(is_same(embedded, embedded.links[&"self"]))
 		expect_equal(JRes.stringify(copy, profile), FileAccess.get_file_as_string(file))
+		var root_ref := weakref(copy) as WeakRef
+		var leaf_ref := weakref(embedded) as WeakRef
 		embedded.links.clear()
 		copy.items.clear()
+		embedded = null
+		copy = null
+		expect_null(root_ref.get_ref())
+		expect_null(leaf_ref.get_ref())
 	expect_false(FileAccess.file_exists(file + ".uid"))
 	expect_equal(DirAccess.remove_absolute(file), OK)
 

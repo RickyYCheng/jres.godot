@@ -11,5 +11,14 @@ var child_writes := 0
 @export_storage var notes: Array[String] = []
 @export_storage var journal: Dictionary[String, int] = {}
 @export var value: Resource
-@export var items: Array[JResTestItem] = []
-@export var links: Dictionary[StringName, JResTestItem] = {}
+# Literal export defaults retain their element script, which here is this same script.
+@export var items: Array[JResTestItem] = _empty_items()
+@export var links: Dictionary[StringName, JResTestItem] = _empty_links()
+
+
+static func _empty_items() -> Array[JResTestItem]:
+	return []
+
+
+static func _empty_links() -> Dictionary[StringName, JResTestItem]:
+	return {}

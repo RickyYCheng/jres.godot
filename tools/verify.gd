@@ -173,17 +173,20 @@ func _editor(folder: String) -> bool:
 
 func _run(folder: String, label: String, args: PackedStringArray, expected: String) -> bool:
 	var log_path := _reports.path_join(label + ".log")
-	var command := PackedStringArray(["--path", folder, "--log-file", log_path])
+	var command := PackedStringArray(["--path", folder])
 	if label not in MODES:
 		command.append("--headless")
 	command.append_array(args)
 	var output := []
 	var code := OS.execute(OS.get_executable_path(), command, output, true)
-	var text := FileAccess.get_file_as_string(log_path) if FileAccess.file_exists(log_path) else ""
+	# Godot closes its log file before reporting leaked objects and resources.
+	# Capture both streams through process exit, including shutdown diagnostics.
+	var text := "".join(output)
+	if not _write(log_path, text):
+		printerr("Cannot write ", log_path)
+		return false
 	if code != 0 or not text.contains(expected) or not _check_log(label, text):
 		printerr("FAIL ", label, " (", code, ") ", log_path)
-		if text.is_empty():
-			printerr(output)
 		return false
 	print("PASS ", label)
 	return true
