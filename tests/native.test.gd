@@ -279,6 +279,18 @@ func test_dependency_metadata_from_godot_uids() -> void:
 	expect_equal(ResourceLoader.get_resource_type(PATH), "Resource")
 
 
+func test_loader_only_handles_project_jres_metadata() -> void:
+	var loader := JResFormatLoader.new()
+	for path: String in ["res://examples/hit.gd", "res://project.godot", "user://external.jres"]:
+		expect_false(loader._recognize_path(path, &"Resource"))
+		expect_empty(loader._get_resource_type(path))
+		expect_empty(loader._get_resource_script_class(path))
+		expect_empty(loader._get_dependencies(path, true))
+	expect_true(loader._recognize_path(PATH, &"JResCombo"))
+	expect_equal(loader._get_resource_script_class(PATH), "JResCombo")
+	expect_equal(loader._get_dependencies(PATH, true).size(), 3)
+
+
 func test_saver_is_selective() -> void:
 	expect_contains(ResourceSaver.get_recognized_extensions(ALPHA), "jres")
 	expect_contains(ResourceSaver.get_recognized_extensions(ALPHA), "tres")

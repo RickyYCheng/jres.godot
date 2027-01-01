@@ -37,11 +37,16 @@ func _handles_type(type: StringName) -> bool:
 
 
 func _recognize_path(path: String, type: StringName) -> bool:
-	return _JResStorage.project_path(path) and _handles_type(type)
+	return _matches_file(path) and _handles_type(type)
+
+
+static func _matches_file(path: String) -> bool:
+	# Godot probes unrelated files while the editor is reloading script dependencies.
+	return path.get_extension().to_lower() == "jres" and _JResStorage.project_path(path)
 
 
 func _get_resource_type(path: String) -> String:
-	if not _JResStorage.project_path(path):
+	if not _matches_file(path):
 		return ""
 	var id := _type_id(_metadata(path))
 	if id.is_empty():
@@ -54,7 +59,7 @@ func _get_resource_type(path: String) -> String:
 
 func _get_resource_script_class(path: String) -> String:
 	var id := _type_id(_metadata(path))
-	return "" if _JResProfile._native_type(id) else id
+	return "" if id.is_empty() or _JResProfile._native_type(id) else id
 
 
 func _load(path: String, original_path: String, _use_sub_threads: bool, cache_mode: int) -> Variant:
@@ -74,7 +79,7 @@ func _load(path: String, original_path: String, _use_sub_threads: bool, cache_mo
 
 
 static func _metadata(path: String) -> Dictionary:
-	if not _JResStorage.project_path(path):
+	if not _matches_file(path):
 		return {}
 	var report := _JResReport.new()
 	var limits := _JResProfile.new()
@@ -90,10 +95,10 @@ static func _metadata(path: String) -> Dictionary:
 
 static func _type_id(data: Dictionary) -> String:
 	var id: Variant = data.get("$type")
+	if not id is String or not _JResProfile.valid_id(id):
+		return ""
 	var types: Variant = ProjectSettings.get_setting(_JResSettings.TYPES, {})
-	if id is String and _JResProfile.valid_id(id) and types is Dictionary and types.has(id):
-		return id
-	return ""
+	return id if types is Dictionary and types.has(id) else ""
 
 
 func _get_dependencies(path: String, add_types: bool) -> PackedStringArray:
