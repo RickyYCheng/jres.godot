@@ -3,3 +3,9 @@ addons/vest/** -text
 *.png binary
 *.webp binary
 *.zip binary
+
+# GitHub source archives are the install packages for the Godot Asset Library.
+/** export-ignore
+/addons !export-ignore
+/addons/jres !export-ignore
+/addons/jres/** !export-ignore
